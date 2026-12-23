@@ -88,9 +88,11 @@ public class PlayerCardItem : ViewModels.ObservableObject
 
     public string Name { get; set; } = string.Empty;
     public string Uuid { get; set; } = string.Empty;
+    public string LastSeen { get; set; } = string.Empty;
     public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant();
+    public string ShortUuid => Uuid.Length >= 8 ? Uuid[..8] : Uuid;
 
-    public bool IsOnline { get => _isOnline; set { if (SetProperty(ref _isOnline, value)) OnPropertyChanged(nameof(StatusLabel)); } }
+    public bool IsOnline { get => _isOnline; set { if (SetProperty(ref _isOnline, value)) { OnPropertyChanged(nameof(StatusLabel)); OnPropertyChanged(nameof(StatusBrush)); OnPropertyChanged(nameof(DetailsText)); } } }
     public bool IsOp { get => _isOp; set { if (SetProperty(ref _isOp, value)) OnPropertyChanged(nameof(BadgeText)); } }
     public bool IsWhitelisted { get => _isWhitelisted; set { if (SetProperty(ref _isWhitelisted, value)) OnPropertyChanged(nameof(BadgeText)); } }
     public bool IsBanned { get => _isBanned; set { if (SetProperty(ref _isBanned, value)) OnPropertyChanged(nameof(BadgeText)); } }
@@ -98,6 +100,20 @@ public class PlayerCardItem : ViewModels.ObservableObject
     public ImageSource? Avatar { get => _avatar; set => SetProperty(ref _avatar, value); }
 
     public string StatusLabel => IsOnline ? "Online" : "Offline";
+    public Brush StatusBrush => IsOnline
+        ? new SolidColorBrush(Color.FromRgb(34, 197, 94))
+        : new SolidColorBrush(Color.FromRgb(100, 116, 139));
+
+    public string DetailsText
+    {
+        get
+        {
+            var parts = new List<string> { StatusLabel };
+            if (!string.IsNullOrWhiteSpace(LastSeen)) parts.Add($"Seen {LastSeen}");
+            else if (!string.IsNullOrWhiteSpace(ShortUuid)) parts.Add(ShortUuid);
+            return string.Join(" · ", parts);
+        }
+    }
 
     public string BadgeText
     {

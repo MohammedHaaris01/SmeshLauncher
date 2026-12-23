@@ -14,7 +14,7 @@ public class ServerJarDownloadService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MinecraftServerLauncher/1.0 (+https://github.com)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("SmeshLauncher/1.2.0 (https://github.com/MohammedHaaris01/SmeshLauncher)");
         return client;
     }
 
@@ -49,16 +49,40 @@ public class ServerJarDownloadService
 
     private static async Task<List<string>> GetPaperVersionsAsync(CancellationToken ct)
     {
-        using var resp = await Http.GetAsync("https://api.papermc.io/v2/projects/paper", ct);
+        // PaperMC Fill v3 API (v2 was sunset with HTTP 410 Gone)
+        using var resp = await Http.GetAsync("https://fill.papermc.io/v3/projects/paper", ct);
         resp.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        return doc.RootElement
-            .GetProperty("versions")
-            .EnumerateArray()
-            .Select(v => v.GetString() ?? "")
-            .Where(s => !string.IsNullOrEmpty(s))
-            .Reverse()
-            .ToList();
+
+        var versions = new List<string>();
+        var versionsProp = doc.RootElement.GetProperty("versions");
+
+        if (versionsProp.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var group in versionsProp.EnumerateObject())
+            {
+                if (group.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var v in group.Value.EnumerateArray())
+                    {
+                        var str = v.GetString();
+                        if (!string.IsNullOrWhiteSpace(str) && !versions.Contains(str))
+                            versions.Add(str);
+                    }
+                }
+            }
+        }
+        else if (versionsProp.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var v in versionsProp.EnumerateArray().Reverse())
+            {
+                var str = v.GetString();
+                if (!string.IsNullOrWhiteSpace(str))
+                    versions.Add(str);
+            }
+        }
+
+        return versions;
     }
 
     private static async Task<string> DownloadPaperAsync(
@@ -69,23 +93,31 @@ public class ServerJarDownloadService
     {
         progress?.Report(new DownloadProgress(5, $"Finding latest Paper build for {mcVersion}..."));
 
-        using var buildsResp = await Http.GetAsync($"https://api.papermc.io/v2/projects/paper/versions/{Uri.EscapeDataString(mcVersion)}/builds", ct);
+        var urlBuilds = $"https://fill.papermc.io/v3/projects/paper/versions/{Uri.EscapeDataString(mcVersion)}/builds";
+        using var buildsResp = await Http.GetAsync(urlBuilds, ct);
         buildsResp.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await buildsResp.Content.ReadAsStringAsync(ct));
 
-        var builds = doc.RootElement.GetProperty("builds").EnumerateArray().ToList();
+        var builds = doc.RootElement.EnumerateArray().ToList();
         if (builds.Count == 0)
             throw new InvalidOperationException($"No Paper builds found for Minecraft {mcVersion}.");
 
-        var latest = builds.Last();
-        int buildNumber = latest.GetProperty("build").GetInt32();
-        var fileName = latest.GetProperty("downloads").GetProperty("application").GetProperty("name").GetString()
-                       ?? $"paper-{mcVersion}-{buildNumber}.jar";
+        // Prefer latest STABLE build, fallback to newest build
+        var chosen = builds.FirstOrDefault(b =>
+            b.TryGetProperty("channel", out var ch) &&
+            string.Equals(ch.GetString(), "STABLE", StringComparison.OrdinalIgnoreCase));
 
-        var url = $"https://api.papermc.io/v2/projects/paper/versions/{Uri.EscapeDataString(mcVersion)}/builds/{buildNumber}/downloads/{Uri.EscapeDataString(fileName)}";
+        if (chosen.ValueKind == JsonValueKind.Undefined)
+            chosen = builds[0];
+
+        var downloadObj = chosen.GetProperty("downloads").GetProperty("server:default");
+        var downloadUrl = downloadObj.GetProperty("url").GetString()
+                          ?? throw new InvalidOperationException("Paper download URL missing.");
+        var fileName = downloadObj.GetProperty("name").GetString()
+                       ?? $"paper-{mcVersion}.jar";
+
         var destPath = Path.Combine(destDir, fileName);
-
-        await DownloadFileAsync(url, destPath, progress, $"Downloading {fileName}...", ct);
+        await DownloadFileAsync(downloadUrl, destPath, progress, $"Downloading {fileName}...", ct);
         return destPath;
     }
 

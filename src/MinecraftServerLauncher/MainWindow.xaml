@@ -138,13 +138,32 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
+                                    <!-- Normal Title + Edit button -->
+                                    <StackPanel Orientation="Horizontal"
+                                                Visibility="{Binding IsEditingServerName, Converter={StaticResource InverseBoolToVis}}">
                                         <TextBlock Text="{Binding SelectedServer.Name}" FontSize="26" FontWeight="Bold" />
-                                        <Border CornerRadius="10" Padding="10,3" Margin="12,0,0,0" VerticalAlignment="Center"
+                                        <Button Content="✎" ToolTip="Rename server"
+                                                Command="{Binding BeginRenameCommand}"
+                                                Padding="8,2" Margin="8,0,0,0" FontSize="13"
+                                                Background="Transparent" BorderBrush="{StaticResource BorderBrushSubtle}"
+                                                VerticalAlignment="Center" />
+                                        <Border CornerRadius="10" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center"
                                                 Background="{Binding SelectedServer.State, Converter={StaticResource StateToBrush}}">
                                             <TextBlock Text="{Binding SelectedServer.StateText}" FontSize="11.5"
                                                        FontWeight="Bold" Foreground="#071B0E" />
                                         </Border>
+                                    </StackPanel>
+
+                                    <!-- Inline Rename Editor -->
+                                    <StackPanel Orientation="Horizontal"
+                                                Visibility="{Binding IsEditingServerName, Converter={StaticResource BoolToVis}}">
+                                        <TextBox Width="260" FontSize="16" FontWeight="SemiBold"
+                                                 Text="{Binding RenameInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 Padding="10,5" />
+                                        <Button Content="Save" Style="{StaticResource PrimaryButton}"
+                                                Command="{Binding SaveRenameCommand}" Margin="8,0,0,0" Padding="14,6" />
+                                        <Button Content="Cancel" Command="{Binding CancelRenameCommand}"
+                                                Margin="6,0,0,0" Padding="12,6" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                         <Border Background="{StaticResource BgInput}" CornerRadius="6" Padding="10,5"
@@ -261,54 +280,51 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- PAGE 2: CONSOLE (MINIMAL & CLEAN) -->
+                <!-- PAGE 2: CONSOLE (MINIMAL & CLEAN — ALWAYS AUTO-SCROLLS) -->
                 <Grid Visibility="{Binding ActiveSection, Converter={StaticResource EqToVis}, ConverterParameter=Console}">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                        <TextBlock Text="Live Console" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <CheckBox Content="Auto-scroll" IsChecked="{Binding AutoScrollConsole}" Margin="0,0,12,0" />
-                            <Button Content="Clear" Style="{StaticResource ChipButton}" Command="{Binding ClearConsoleCommand}" />
-                        </StackPanel>
-                    </DockPanel>
+                    <Grid Grid.Row="0">
+                        <Border Background="#0A0C10" BorderBrush="{StaticResource BorderBrushSubtle}"
+                                BorderThickness="1" CornerRadius="9" Padding="10">
+                            <ListBox x:Name="ConsoleListBox"
+                                     ItemsSource="{Binding SelectedServer.ConsoleLines}"
+                                     Background="Transparent" BorderThickness="0"
+                                     VirtualizingPanel.IsVirtualizing="True"
+                                     VirtualizingPanel.VirtualizationMode="Standard"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="2,1" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <ContentPresenter />
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Text}"
+                                                   Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}"
+                                                   FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                   FontSize="12.5" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                        <Button Content="Clear" Style="{StaticResource ChipButton}"
+                                Command="{Binding ClearConsoleCommand}"
+                                HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="0,10,16,0" Opacity="0.85" />
+                    </Grid>
 
-                    <Border Grid.Row="1" Background="#0A0C10" BorderBrush="{StaticResource BorderBrushSubtle}"
-                            BorderThickness="1" CornerRadius="9" Padding="10">
-                        <ListBox x:Name="ConsoleListBox"
-                                 ItemsSource="{Binding SelectedServer.ConsoleLines}"
-                                 Background="Transparent" BorderThickness="0"
-                                 VirtualizingPanel.IsVirtualizing="True"
-                                 VirtualizingPanel.VirtualizationMode="Standard"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="2,1" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <ContentPresenter />
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Text}"
-                                               Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}"
-                                               FontFamily="Cascadia Mono, Consolas, Courier New"
-                                               FontSize="12.5" TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-
-                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                    <Grid Grid.Row="1" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="8" />
@@ -386,10 +402,12 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
-                        <TextBlock Text="server.properties" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
-                        <CheckBox DockPanel.Dock="Right" Content="Raw text editor" IsChecked="{Binding ShowRawProperties}" VerticalAlignment="Center" />
-                    </DockPanel>
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <TextBlock Text="server.properties" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <CheckBox Content="Raw text editor" IsChecked="{Binding ShowRawProperties}"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
@@ -616,36 +634,44 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding ActiveSection, Converter={StaticResource EqToVis}, ConverterParameter=Players}">
                     <StackPanel>
-                        <!-- 4 Top Category Cards -->
-                        <UniformGrid Columns="4" Margin="0,0,0,14">
-                            <Button Style="{StaticResource BlueButton}" Margin="0,0,10,0" Padding="14,14"
+                        <!-- 5 Top Category Cards (including Players History!) -->
+                        <UniformGrid Columns="5" Margin="0,0,0,14">
+                            <Button Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Padding="12,14"
+                                    Command="{Binding SetPlayerViewCommand}" CommandParameter="All">
+                                <TextBlock FontSize="13.5" FontWeight="Bold" Foreground="#062110">
+                                    <Run Text="Players (" />
+                                    <Run Text="{Binding TotalJoinedPlayersCount, Mode=OneWay}" />
+                                    <Run Text=")" />
+                                </TextBlock>
+                            </Button>
+                            <Button Style="{StaticResource BlueButton}" Margin="0,0,10,0" Padding="12,14"
                                     Command="{Binding SetPlayerViewCommand}" CommandParameter="Whitelist">
-                                <TextBlock FontSize="14" FontWeight="Bold">
-                                    <Run Text="Whitelist  (" />
+                                <TextBlock FontSize="13.5" FontWeight="Bold">
+                                    <Run Text="Whitelist (" />
                                     <Run Text="{Binding Whitelist.Count, Mode=OneWay}" />
                                     <Run Text=")" />
                                 </TextBlock>
                             </Button>
-                            <Button Style="{StaticResource BlueButton}" Margin="0,0,10,0" Padding="14,14"
+                            <Button Style="{StaticResource BlueButton}" Margin="0,0,10,0" Padding="12,14"
                                     Command="{Binding SetPlayerViewCommand}" CommandParameter="Ops">
-                                <TextBlock FontSize="14" FontWeight="Bold">
-                                    <Run Text="OPs  (" />
+                                <TextBlock FontSize="13.5" FontWeight="Bold">
+                                    <Run Text="OPs (" />
                                     <Run Text="{Binding Ops.Count, Mode=OneWay}" />
                                     <Run Text=")" />
                                 </TextBlock>
                             </Button>
-                            <Button Style="{StaticResource DangerButton}" Margin="0,0,10,0" Padding="14,14"
+                            <Button Style="{StaticResource DangerButton}" Margin="0,0,10,0" Padding="12,14"
                                     Command="{Binding SetPlayerViewCommand}" CommandParameter="Banned">
-                                <TextBlock FontSize="14" FontWeight="Bold">
-                                    <Run Text="Banned Players  (" />
+                                <TextBlock FontSize="13.5" FontWeight="Bold">
+                                    <Run Text="Banned (" />
                                     <Run Text="{Binding BannedPlayers.Count, Mode=OneWay}" />
                                     <Run Text=")" />
                                 </TextBlock>
                             </Button>
-                            <Button Style="{StaticResource DangerButton}" Padding="14,14"
+                            <Button Style="{StaticResource DangerButton}" Padding="12,14"
                                     Command="{Binding SetPlayerViewCommand}" CommandParameter="BannedIps">
-                                <TextBlock FontSize="14" FontWeight="Bold">
-                                    <Run Text="Banned IPs  (" />
+                                <TextBlock FontSize="13.5" FontWeight="Bold">
+                                    <Run Text="Banned IPs (" />
                                     <Run Text="{Binding BannedIps.Count, Mode=OneWay}" />
                                     <Run Text=")" />
                                 </TextBlock>
@@ -665,7 +691,6 @@
                                 <TextBox Grid.Column="0" Text="{Binding PlayerInputName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minecraft username" />
                                 <TextBox Grid.Column="2" Text="{Binding BanReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Reason (for bans)" />
                                 <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                    <Button Content="All Players" Style="{StaticResource ChipButton}" Command="{Binding SetPlayerViewCommand}" CommandParameter="All" Margin="0,0,6,0" />
                                     <Button Content="Op" Style="{StaticResource BlueButton}" Command="{Binding AddOpCommand}" Margin="0,0,6,0" />
                                     <Button Content="Whitelist +" Style="{StaticResource PrimaryButton}" Command="{Binding AddWhitelistCommand}" Margin="0,0,6,0" />
                                     <Button Content="Ban" Style="{StaticResource DangerButton}" Command="{Binding BanPlayerCommand}" Margin="0,0,6,0" />
@@ -674,9 +699,30 @@
                             </Grid>
                         </Border>
 
-                        <!-- ALL PLAYERS VIEW (Online + Offline with avatars!) -->
+                        <!-- ALL PLAYERS VIEW (Online + Offline with history stats & avatars!) -->
                         <StackPanel Visibility="{Binding PlayerListView, Converter={StaticResource EqToVis}, ConverterParameter=All}">
-                            <TextBlock FontSize="16" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,0,0,8">
+                            <UniformGrid Columns="3" Margin="0,0,0,14">
+                                <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="TOTAL PLAYERS JOINED" FontSize="10" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding TotalJoinedPlayersCount}" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ONLINE NOW" FontSize="10" Foreground="{StaticResource AccentGreen}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding OnlinePlayersTotal}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Padding="14,10">
+                                    <StackPanel>
+                                        <TextBlock Text="OFFLINE PLAYERS" FontSize="10" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding OfflinePlayersTotal}" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <TextBlock FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,0,0,8">
                                 <Run Text="Online Players (" />
                                 <Run Text="{Binding OnlinePlayersTotal, Mode=OneWay}" />
                                 <Run Text=")" />
@@ -689,22 +735,26 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource CardStyle}" Width="330" Padding="12" Margin="0,0,10,10">
+                                        <Border Style="{StaticResource CardStyle}" Width="355" Padding="12" Margin="0,0,10,10">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="6" Background="#252C3B" Margin="0,0,12,0" ClipToBounds="True">
+                                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="6" Background="#252C3B" Margin="0,0,12,0" ClipToBounds="True">
                                                     <Grid>
                                                         <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
                                                     </Grid>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
-                                                    <TextBlock Text="{Binding BadgeText}" FontSize="11" Foreground="{StaticResource AccentBlue}" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding DetailsText}" FontSize="11" Foreground="{StaticResource AccentGreen}" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding BadgeText}" FontSize="10.5" Foreground="{StaticResource AccentBlue}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Content="Op" Style="{StaticResource ChipButton}" Margin="0,0,4,0"
@@ -723,8 +773,8 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock FontSize="16" FontWeight="Bold" Foreground="{StaticResource AccentBlue}" Margin="0,4,0,8">
-                                <Run Text="Offline / Known Players (" />
+                            <TextBlock FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBlue}" Margin="0,4,0,8">
+                                <Run Text="Offline / History (" />
                                 <Run Text="{Binding OfflinePlayersTotal, Mode=OneWay}" />
                                 <Run Text=")" />
                             </TextBlock>
@@ -737,22 +787,26 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource CardStyle}" Width="330" Padding="12" Margin="0,0,10,10">
+                                        <Border Style="{StaticResource CardStyle}" Width="355" Padding="12" Margin="0,0,10,10">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="6" Background="#252C3B" Margin="0,0,12,0" ClipToBounds="True">
+                                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="6" Background="#252C3B" Margin="0,0,12,0" ClipToBounds="True">
                                                     <Grid>
                                                         <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
                                                     </Grid>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
-                                                    <TextBlock Text="{Binding BadgeText}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding DetailsText}" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding BadgeText}" FontSize="10.5" Foreground="{StaticResource AccentBlue}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Content="Op" Style="{StaticResource ChipButton}" Margin="0,0,4,0"
@@ -999,6 +1053,16 @@
                                     <TextBox Grid.Column="0" Text="{Binding CfgWorkspaceRoot, UpdateSourceTrigger=PropertyChanged}" />
                                     <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseWorkspaceCommand}" />
                                 </Grid>
+                                <Grid Margin="0,14,0,0">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Auto-whitelist everyone who joins" FontWeight="SemiBold" FontSize="13.5" />
+                                        <TextBlock Text="Automatically adds joined players (non-banned) to whitelist.json by default."
+                                                   FontSize="11.5" Foreground="{StaticResource TextMuted}" />
+                                    </StackPanel>
+                                    <CheckBox Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding AutoWhitelistJoinedPlayers}"
+                                              HorizontalAlignment="Right" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 
@@ -1112,7 +1176,7 @@
                     Padding="18,6">
                 <DockPanel>
                     <TextBlock Text="{Binding StatusMessage}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" />
-                    <TextBlock DockPanel.Dock="Right" Text="SmeshLauncher v1.1  •  Plugins coming next"
+                    <TextBlock DockPanel.Dock="Right" Text="SmeshLauncher v1.2  •  Plugins coming next"
                                FontSize="11" Foreground="{StaticResource TextMuted}" />
                 </DockPanel>
             </Border>

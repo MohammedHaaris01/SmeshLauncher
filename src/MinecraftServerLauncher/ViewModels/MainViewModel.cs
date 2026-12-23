@@ -24,8 +24,9 @@ public class MainViewModel : ObservableObject
     private string _activeSection = "Overview";
     private string _commandInput = string.Empty;
     private int _historyIndex = -1;
-    private bool _autoScrollConsole = true;
     private string _statusMessage = "Ready";
+    private bool _isEditingServerName;
+    private string _renameInput = string.Empty;
 
     // Logs tab
     private string? _selectedLogFile;
@@ -147,18 +148,20 @@ public class MainViewModel : ObservableObject
 
     public bool HasSelectedServer => SelectedServer != null;
     public string CommandInput { get => _commandInput; set => SetProperty(ref _commandInput, value); }
-    public bool AutoScrollConsole
+    public bool AutoWhitelistJoinedPlayers
     {
-        get => _autoScrollConsole;
+        get => _settings.AutoWhitelistJoinedPlayers;
         set
         {
-            if (SetProperty(ref _autoScrollConsole, value))
-            {
-                _settings.AutoScrollConsole = value;
-                _store.SaveSettings(_settings);
-            }
+            if (_settings.AutoWhitelistJoinedPlayers == value) return;
+            _settings.AutoWhitelistJoinedPlayers = value;
+            _store.SaveSettings(_settings);
+            OnPropertyChanged();
+            if (value) RefreshPlayerLists();
         }
     }
+    public bool IsEditingServerName { get => _isEditingServerName; set => SetProperty(ref _isEditingServerName, value); }
+    public string RenameInput { get => _renameInput; set => SetProperty(ref _renameInput, value); }
     public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
     public bool IsEulaAccepted { get => _isEulaAccepted; set => SetProperty(ref _isEulaAccepted, value); }
     public string ServerAddressDisplay => $"localhost:{_propPort}";
@@ -289,6 +292,7 @@ public class MainViewModel : ObservableObject
     public PlayerCardItem? SelectedPlayerCard { get => _selectedPlayerCard; set => SetProperty(ref _selectedPlayerCard, value); }
     public int OnlinePlayersTotal => OnlinePlayerCards.Count;
     public int OfflinePlayersTotal => OfflinePlayerCards.Count;
+    public int TotalJoinedPlayersCount => OnlinePlayerCards.Count + OfflinePlayerCards.Count;
     public bool HasOnlinePlayers => OnlinePlayerCards.Count > 0;
     public bool HasOfflinePlayers => OfflinePlayerCards.Count > 0;
 
@@ -307,6 +311,9 @@ public class MainViewModel : ObservableObject
     public RelayCommand AcceptEulaCommand { get; }
     public RelayCommand CopyAddressCommand { get; }
     public RelayCommand OpenFolderCommand { get; }
+    public RelayCommand BeginRenameCommand { get; }
+    public RelayCommand SaveRenameCommand { get; }
+    public RelayCommand CancelRenameCommand { get; }
     public RelayCommand OpenLogsFolderCommand { get; }
     public RelayCommand OpenBackupsFolderCommand { get; }
     public RelayCommand DeleteProfileCommand { get; }
@@ -345,7 +352,6 @@ public class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _settings = _store.LoadSettings();
-        _autoScrollConsole = _settings.AutoScrollConsole;
         _cfgWorkspaceRoot = _settings.DefaultServersRoot;
 
         StartCommand = new RelayCommand(StartSelected, () => SelectedServer?.CanStart == true);
@@ -366,6 +372,24 @@ public class MainViewModel : ObservableObject
             StatusMessage = $"Copied {ServerAddressDisplay} to clipboard.";
         });
         OpenFolderCommand = new RelayCommand(() => { if (SelectedServer != null) OpenDirectory(SelectedServer.Profile.ServerDirectory); }, () => SelectedServer != null);
+        BeginRenameCommand = new RelayCommand(() =>
+        {
+            if (SelectedServer == null) return;
+            RenameInput = SelectedServer.Name;
+            IsEditingServerName = true;
+        }, () => SelectedServer != null);
+        SaveRenameCommand = new RelayCommand(() =>
+        {
+            if (SelectedServer == null || string.IsNullOrWhiteSpace(RenameInput)) return;
+            var newName = RenameInput.Trim();
+            SelectedServer.Name = newName;
+            CfgName = newName;
+            PersistProfiles();
+            IsEditingServerName = false;
+            RefreshBackupsAndWorlds();
+            StatusMessage = $"Renamed server to '{newName}'.";
+        });
+        CancelRenameCommand = new RelayCommand(() => IsEditingServerName = false);
         OpenLogsFolderCommand = new RelayCommand(() => { if (SelectedServer != null) OpenDirectory(Path.Combine(SelectedServer.Profile.ServerDirectory, "logs")); }, () => SelectedServer != null);
         OpenBackupsFolderCommand = new RelayCommand(() => { if (SelectedServer != null) OpenDirectory(SelectedServer.Profile.BackupDirectory); }, () => SelectedServer != null);
         DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => SelectedServer != null);
@@ -590,6 +614,7 @@ public class MainViewModel : ObservableObject
         }
 
         var p = SelectedServer.Profile;
+        IsEditingServerName = false;
         CfgName = p.Name;
         CfgServerDir = p.ServerDirectory;
         CfgJarFileName = p.JarFileName;
@@ -942,12 +967,41 @@ public class MainViewModel : ObservableObject
         var banNames = new HashSet<string>(bans.Select(b => b.Name), StringComparer.OrdinalIgnoreCase);
 
         // Union of everyone known across online + usercache + ops + whitelist + bans
-        var allKnown = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var n in onlineSet) allKnown[n] = "";
-        foreach (var c in cache) if (!string.IsNullOrWhiteSpace(c.Name)) allKnown[c.Name] = c.Uuid;
-        foreach (var o in ops) if (!string.IsNullOrWhiteSpace(o.Name)) allKnown.TryAdd(o.Name, o.Uuid);
-        foreach (var w in wl) if (!string.IsNullOrWhiteSpace(w.Name)) allKnown.TryAdd(w.Name, w.Uuid);
-        foreach (var b in bans) if (!string.IsNullOrWhiteSpace(b.Name)) allKnown.TryAdd(b.Name, b.Uuid);
+        var allKnown = new Dictionary<string, (string Uuid, string LastSeen)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in onlineSet) allKnown[n] = ("", "");
+        foreach (var c in cache)
+        {
+            if (string.IsNullOrWhiteSpace(c.Name)) continue;
+            var seen = ParseLastSeenFromExpires(c.ExpiresOn);
+            allKnown[c.Name] = (c.Uuid, seen);
+        }
+        foreach (var o in ops) if (!string.IsNullOrWhiteSpace(o.Name)) allKnown.TryAdd(o.Name, (o.Uuid, ""));
+        foreach (var w in wl) if (!string.IsNullOrWhiteSpace(w.Name)) allKnown.TryAdd(w.Name, (w.Uuid, ""));
+        foreach (var b in bans) if (!string.IsNullOrWhiteSpace(b.Name)) allKnown.TryAdd(b.Name, (b.Uuid, ""));
+
+        // Auto-whitelist everyone who has joined if enabled (skipping banned players)
+        if (_settings.AutoWhitelistJoinedPlayers)
+        {
+            bool whitelistChanged = false;
+            foreach (var kv in allKnown)
+            {
+                if (banNames.Contains(kv.Key) || wlNames.Contains(kv.Key)) continue;
+                var uuid = !string.IsNullOrWhiteSpace(kv.Value.Uuid)
+                    ? kv.Value.Uuid
+                    : PlayerManagementService.CreateOfflineUuid(kv.Key);
+                wl.Add(new WhitelistEntry { Uuid = uuid, Name = kv.Key });
+                wlNames.Add(kv.Key);
+                whitelistChanged = true;
+                if (SelectedServer.IsRunning)
+                    SelectedServer.ProcessService.SendCommand($"whitelist add {kv.Key}", echo: false);
+            }
+            if (whitelistChanged)
+            {
+                PlayerManagementService.SaveWhitelist(dir, wl);
+                Whitelist.Clear();
+                foreach (var w in wl) Whitelist.Add(w);
+            }
+        }
 
         OnlinePlayerCards.Clear();
         OfflinePlayerCards.Clear();
@@ -957,7 +1011,8 @@ public class MainViewModel : ObservableObject
             var card = new PlayerCardItem
             {
                 Name = kv.Key,
-                Uuid = kv.Value,
+                Uuid = kv.Value.Uuid,
+                LastSeen = kv.Value.LastSeen,
                 IsOnline = onlineSet.Contains(kv.Key),
                 IsOp = opNames.Contains(kv.Key),
                 IsWhitelisted = wlNames.Contains(kv.Key),
@@ -972,8 +1027,21 @@ public class MainViewModel : ObservableObject
 
         OnPropertyChanged(nameof(OnlinePlayersTotal));
         OnPropertyChanged(nameof(OfflinePlayersTotal));
+        OnPropertyChanged(nameof(TotalJoinedPlayersCount));
         OnPropertyChanged(nameof(HasOnlinePlayers));
         OnPropertyChanged(nameof(HasOfflinePlayers));
+    }
+
+    private static string ParseLastSeenFromExpires(string expiresOn)
+    {
+        if (string.IsNullOrWhiteSpace(expiresOn)) return "";
+        if (DateTime.TryParseExact(expiresOn.Length >= 19 ? expiresOn[..19] : expiresOn,
+                "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var exp))
+        {
+            return exp.AddMonths(-1).ToString("MMM dd, yyyy");
+        }
+        return "";
     }
 
     private static async Task LoadAvatarAsync(PlayerCardItem card)

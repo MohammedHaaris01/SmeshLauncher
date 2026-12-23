@@ -21,8 +21,8 @@ public class AppSettings
     public string DefaultServersRoot { get; set; } = string.Empty;
     public string? LastSelectedProfileId { get; set; }
     public bool OnboardingCompleted { get; set; } = false;
+    public bool AutoWhitelistJoinedPlayers { get; set; } = true;
     public int MaxConsoleLines { get; set; } = 3000;
-    public bool AutoScrollConsole { get; set; } = true;
     public bool PromptBeforeForceKill { get; set; } = true;
 }
 

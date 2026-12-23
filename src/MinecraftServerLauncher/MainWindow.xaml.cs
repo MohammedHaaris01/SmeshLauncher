@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -28,23 +30,91 @@ public partial class MainWindow : Window
         _vm.SelectedConsoleAppended += OnSelectedConsoleAppended;
         _vm.PropertyChanged += Vm_PropertyChanged;
 
+        SourceInitialized += MainWindow_SourceInitialized;
         Loaded += MainWindow_Loaded;
     }
+
+    // Properly constrain maximized borderless window to the monitor work area (never covers taskbar!)
+    private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(WindowProc);
+    }
+
+    private IntPtr WindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_GETMINMAXINFO = 0x0024;
+        if (msg == WM_GETMINMAXINFO)
+        {
+            WmGetMinMaxInfo(hwnd, lParam);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private static void WmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    {
+        var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        const int MONITOR_DEFAULTTONEAREST = 0x00000002;
+        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+
+        if (monitor != IntPtr.Zero)
+        {
+            var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfo(monitor, ref monitorInfo))
+            {
+                var rcWorkArea = monitorInfo.rcWork;
+                var rcMonitorArea = monitorInfo.rcMonitor;
+                mmi.ptMaxPosition.x = Math.Abs(rcWorkArea.left - rcMonitorArea.left);
+                mmi.ptMaxPosition.y = Math.Abs(rcWorkArea.top - rcMonitorArea.top);
+                mmi.ptMaxSize.x = Math.Abs(rcWorkArea.right - rcWorkArea.left);
+                mmi.ptMaxSize.y = Math.Abs(rcWorkArea.bottom - rcWorkArea.top);
+            }
+        }
+
+        Marshal.StructureToPtr(mmi, lParam, true);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int x; public int y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int left; public int top; public int right; public int bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr handle, int flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         if (_vm.NeedsOnboarding)
-        {
             ShowOnboarding();
-        }
     }
 
     private void ShowOnboarding()
     {
-        var wizard = new OnboardingWindow(_vm.Settings.DefaultServersRoot)
-        {
-            Owner = this
-        };
+        var wizard = new OnboardingWindow(_vm.Settings.DefaultServersRoot) { Owner = this };
         wizard.ShowDialog();
         _vm.CompleteOnboarding(wizard.ChosenWorkspaceRoot, wizard.CreatedProfile);
     }
@@ -70,7 +140,6 @@ public partial class MainWindow : Window
         bool maximized = WindowState == WindowState.Maximized;
         MaxRestoreBtn.Content = maximized ? "\uE923" : "\uE922";
         OuterFrame.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
-        OuterFrame.Margin = maximized ? new Thickness(7) : new Thickness(0);
     }
 
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -79,11 +148,7 @@ public partial class MainWindow : Window
             QueueScrollToBottom();
     }
 
-    private void OnSelectedConsoleAppended()
-    {
-        if (_vm.AutoScrollConsole)
-            QueueScrollToBottom();
-    }
+    private void OnSelectedConsoleAppended() => QueueScrollToBottom();
 
     private void QueueScrollToBottom()
     {
