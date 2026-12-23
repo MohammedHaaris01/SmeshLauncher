@@ -1,0 +1,90 @@
+namespace MinecraftServerLauncher.Models;
+
+public class JavaInstallation
+{
+    public string ExecutablePath { get; set; } = string.Empty;
+    public string VersionString { get; set; } = "Unknown";
+    public int MajorVersion { get; set; }
+    public string Vendor { get; set; } = "Unknown";
+    public string Architecture { get; set; } = "x64";
+
+    public string DisplayName =>
+        MajorVersion > 0
+            ? $"Java {MajorVersion} ({VersionString}) — {Vendor}"
+            : $"Java ({VersionString}) — {ExecutablePath}";
+
+    public override string ToString() => DisplayName;
+}
+
+public class AppSettings
+{
+    public string DefaultServersRoot { get; set; } = string.Empty;
+    public string? LastSelectedProfileId { get; set; }
+    public int MaxConsoleLines { get; set; } = 3000;
+    public bool AutoScrollConsole { get; set; } = true;
+    public bool PromptBeforeForceKill { get; set; } = true;
+}
+
+public class ConsoleLine
+{
+    public DateTime Timestamp { get; set; } = DateTime.Now;
+    public string Text { get; set; } = string.Empty;
+    public ConsoleLineLevel Level { get; set; } = ConsoleLineLevel.Info;
+}
+
+public enum ConsoleLineLevel
+{
+    Info,
+    Warn,
+    Error,
+    Command,
+    System,
+    Success
+}
+
+public class BackupInfo
+{
+    public string FilePath { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    public string SizeFormatted
+    {
+        get
+        {
+            string[] units = ["B", "KB", "MB", "GB", "TB"];
+            double len = SizeBytes;
+            int order = 0;
+            while (len >= 1024 && order < units.Length - 1)
+            {
+                order++;
+                len /= 1024;
+            }
+            return $"{len:0.##} {units[order]}";
+        }
+    }
+}
+
+public class WorldFolderInfo
+{
+    public string Name { get; set; } = string.Empty;
+    public string FullPath { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+
+    public string SizeFormatted
+    {
+        get
+        {
+            string[] units = ["B", "KB", "MB", "GB"];
+            double len = SizeBytes;
+            int order = 0;
+            while (len >= 1024 && order < units.Length - 1)
+            {
+                order++;
+                len /= 1024;
+            }
+            return $"{len:0.##} {units[order]}";
+        }
+    }
+}

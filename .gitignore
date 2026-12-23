@@ -1,0 +1,39 @@
+# .NET / Visual Studio build outputs
+bin/
+obj/
+publish/
+installer/Output/
+.vs/
+*.user
+*.suo
+*.cache
+*.pdb
+
+# Minecraft server files & jars (avoid committing large binaries/worlds)
+*.jar
+servers/
+backups/
+logs/
+world/
+world_nether/
+world_the_end/
+cache/
+libraries/
+versions/
+crash-reports/
+*.log
+*.log.gz
+
+# Server runtime data
+eula.txt
+ops.json
+whitelist.json
+banned-ips.json
+banned-players.json
+usercache.json
+server.properties
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
