@@ -1,22 +1,20 @@
-# Minecraft Server Launcher
+# SmeshLauncher
 
-A lightweight, native Windows (.NET 10 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers with a proper Windows Setup installer.
+A lightweight, native Windows (.NET 10 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers — packaged with a real Windows Setup installer.
 
 ## Features
-- **Multi-Server Profiles** — manage multiple servers from one clean sidebar; auto-detects an existing server jar on first launch (e.g., `paper-26.3-277.jar`).
-- **Live Console & Quick Controls** — Start, Stop (graceful), Restart, Force Kill, live color-coded console, command history (`Up`/`Down`), auto-scroll toggle, and one-click buttons (`Save All`, `List Players`, `Set Day`, `Clear Weather`, `Clear Items`, `Reload`).
-- **Configuration & JVM Tuning** — Java runtime auto-detector with version-mismatch warnings (checks each server jar's `version.json`), Min/Max RAM presets, Aikar's GC Flags toggle, extra JVM flags, auto-restart on crash, live command preview, and visual `server.properties` editor (with raw text mode).
-- **Player Management** — live online player tracking with quick Op/Kick/Ban buttons, plus `ops.json`, `whitelist.json`, `banned-players.json` management and `/say` broadcast.
-- **Backups & Worlds** — detected world sizes, safe manual zip backups (runs `save-off` / `save-all flush` / `save-on` when online), automatic scheduled backups with retention, one-click restore, and delete.
-- **Server JAR Downloader** — download official **Paper**, **Vanilla**, or **Fabric** server jars directly with progress bar.
-- *Plugins Manager — planned for v1.1.*
+- **Themed Title Bar & Topbar Navigation** — custom dark window chrome, compact server switcher dropdown, and clean horizontal tabs: `Overview · Console · Logs · Options · Players · Backups · Software & Java`.
+- **3-Step First-Run Setup Wizard** — checks Java (with 1-click **Install Java 25** via Eclipse Adoptium), lets you pick one **Servers Workspace Folder** where every server gets its own unique subfolder, downloads/imports your first server, and configures EULA + quick options.
+- **Overview** — big Start / Stop / Restart / Kill controls, Copy IP button, live Uptime / Memory / CPU / Players Online stats, and Java/EULA banners.
+- **Minimal Live Console** — distraction-free color-coded console with `Up`/`Down` command history, batched 60 ms rendering, and safe auto-scroll.
+- **Logs Viewer** — line-numbered viewer for `logs/latest.log` and archived `.log.gz` files with search filter and copy button.
+- **Card-Based Options Editor** — Aternos-inspired `server.properties` tiles with green/red toggle switches, `+ / -` numeric steppers, friendly labels (like **Cracked** = `online-mode=false`), and a Raw editor mode.
+- **Players Manager** — reads `usercache.json`, live stdout joins/logins/leaves, `ops.json`, `whitelist.json`, `banned-players.json`, and `banned-ips.json` — with Minecraft head avatars and quick Op / WL / Kick / Ban / Unban controls.
+- **Backups & Worlds** — named manual backups, automatic backup on server stop (if older than X hours, keeping last N), restore, delete, and detected world sizes.
+- **Software & Java Manager** — workspace folder setting, Java auto-detect + 1-click Eclipse Temurin Java 25 installer, RAM presets, Aikar's GC flags, auto-restart on crash, and live command preview.
+- *Plugins Manager — planned for a future update.*
 
-## Prerequisites
-- **Windows 10/11 (x64)**
-- **.NET 10 Desktop Runtime** (used by the lightweight framework-dependent installer; or build with `-SelfContained` for zero prerequisites)
-- **Java** matching your Minecraft server version (for example, `paper-26.3-277.jar` requires **Java 25**).
-
-## Building the App & Windows Setup Installer
+## Building the Installer
 Requires **.NET 10 SDK** and **Inno Setup 6**.
 
 ```powershell
@@ -27,11 +25,7 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SelfContained
 ```
 
-The installer is output to `installer\Output\MinecraftServerLauncher-Setup-v1.0.0.exe`.
+Output: `installer\Output\SmeshLauncher-Setup-v1.1.0.exe`.
 
-## Running in Development
-```powershell
-dotnet run --project src\MinecraftServerLauncher
-```
-
-App data (`profiles.json` and `settings.json`) is stored in `%AppData%\MinecraftServerLauncher\`.
+App data (`profiles.json`, `settings.json`, `crash.log`) is stored in `%AppData%\SmeshLauncher\` (automatically migrates existing data from `%AppData%\MinecraftServerLauncher\`).
+Managed Java runtimes downloaded inside the app are stored in `%LocalAppData%\SmeshLauncher\java\`.

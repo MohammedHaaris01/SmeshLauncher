@@ -13,6 +13,7 @@ public class MainViewModel : ObservableObject
 {
     private readonly ProfileStore _store = new();
     private readonly JavaDetectorService _javaDetector = new();
+    private readonly JavaInstallerService _javaInstaller = new();
     private readonly DispatcherTimer _metricsTimer;
     private readonly DispatcherTimer _consoleFlushTimer;
     private readonly AppSettings _settings;
@@ -20,34 +21,43 @@ public class MainViewModel : ObservableObject
     public event Action? SelectedConsoleAppended;
 
     private ServerProfileItemViewModel? _selectedServer;
+    private string _activeSection = "Overview";
     private string _commandInput = string.Empty;
     private int _historyIndex = -1;
     private bool _autoScrollConsole = true;
     private string _statusMessage = "Ready";
-    private bool _isBusy;
 
-    // Config tab backing fields
+    // Logs tab
+    private string? _selectedLogFile;
+    private string _logSearchText = string.Empty;
+
+    // Config / Software tab backing fields
     private string _cfgName = "";
     private string _cfgServerDir = "";
     private string _cfgJarFileName = "";
     private string _cfgSelectedJavaPath = "";
+    private string _cfgWorkspaceRoot = "";
     private int _cfgMinMemoryMb = 2048;
     private int _cfgMaxMemoryMb = 4096;
     private bool _cfgUseAikarFlags = true;
     private bool _cfgNoGui = true;
     private bool _cfgAutoRestart;
     private string _cfgExtraJvmArgs = "";
-    private bool _cfgAutoBackupEnabled;
-    private int _cfgAutoBackupInterval = 60;
-    private int _cfgMaxBackupsToKeep = 10;
+    private bool _cfgAutoBackupOnStop = true;
+    private int _cfgAutoBackupMinAgeHours = 24;
+    private int _cfgMaxBackupsToKeep = 5;
+    private bool _isInstallingJava;
+    private double _javaInstallProgress;
+    private string _javaInstallStatus = "";
 
     // server.properties backing fields
     private string _propMotd = "A Minecraft Server";
     private string _propPort = "25565";
-    private string _propMaxPlayers = "20";
+    private int _propMaxPlayers = 20;
     private string _propGamemode = "survival";
     private string _propDifficulty = "normal";
-    private bool _propOnlineMode = true;
+    private bool _propCracked;
+    private bool _propForceGamemode;
     private bool _propWhitelist;
     private bool _propEnforceWhitelist;
     private bool _propPvp = true;
@@ -56,40 +66,64 @@ public class MainViewModel : ObservableObject
     private bool _propSpawnMonsters = true;
     private bool _propSpawnAnimals = true;
     private bool _propHardcore;
-    private string _propViewDistance = "10";
-    private string _propSimDistance = "10";
+    private int _propViewDistance = 10;
+    private int _propSimDistance = 10;
     private string _propLevelName = "world";
     private string _propLevelSeed = "";
-    private string _propSpawnProtection = "16";
+    private int _propSpawnProtection = 16;
     private bool _showRawProperties;
     private string _rawPropertiesText = "";
     private bool _isEulaAccepted;
 
-    // Player tab backing fields
+    // Players tab backing fields
     private string _playerInputName = "";
     private string _banReason = "Banned by an operator.";
-    private string _broadcastText = "";
-    private string? _selectedOnlinePlayer;
+    private string _ipBanInput = "";
+    private string _playerListView = "All"; // All | Whitelist | Ops | Banned | BannedIps
+    private PlayerCardItem? _selectedPlayerCard;
 
     // Backup tab backing fields
-    private BackupInfo? _selectedBackup;
+    private string _newBackupName = "";
     private string _backupStatusText = "";
     private bool _isBackingUp;
 
     public ObservableCollection<ServerProfileItemViewModel> Servers { get; } = [];
     public ObservableCollection<JavaInstallation> JavaInstallations { get; } = [];
-    public ObservableCollection<string> OnlinePlayers { get; } = [];
+    public ObservableCollection<string> LogFiles { get; } = [];
+    public ObservableCollection<LogDisplayLine> LogLines { get; } = [];
+    public ObservableCollection<PlayerCardItem> OnlinePlayerCards { get; } = [];
+    public ObservableCollection<PlayerCardItem> OfflinePlayerCards { get; } = [];
     public ObservableCollection<OpEntry> Ops { get; } = [];
     public ObservableCollection<WhitelistEntry> Whitelist { get; } = [];
     public ObservableCollection<BannedPlayerEntry> BannedPlayers { get; } = [];
+    public ObservableCollection<BannedIpEntry> BannedIps { get; } = [];
     public ObservableCollection<BackupInfo> Backups { get; } = [];
     public ObservableCollection<WorldFolderInfo> Worlds { get; } = [];
 
     public string[] GamemodeOptions { get; } = ["survival", "creative", "adventure", "spectator"];
     public string[] DifficultyOptions { get; } = ["peaceful", "easy", "normal", "hard"];
-    public int[] RamPresetsMb { get; } = [1024, 2048, 4096, 6144, 8192, 12288, 16384];
 
     public AppSettings Settings => _settings;
+    public ProfileStore Store => _store;
+
+    public string ActiveSection
+    {
+        get => _activeSection;
+        set
+        {
+            if (SetProperty(ref _activeSection, value))
+            {
+                if (value == "Logs") RefreshLogsList();
+                else if (value == "Players")
+                {
+                    if (SelectedServer?.IsRunning == true)
+                        SelectedServer.ProcessService.SendCommand("list", echo: false);
+                    RefreshPlayerLists();
+                }
+                else if (value == "Backups") RefreshBackupsAndWorlds();
+            }
+        }
+    }
 
     public ServerProfileItemViewModel? SelectedServer
     {
@@ -112,13 +146,7 @@ public class MainViewModel : ObservableObject
     }
 
     public bool HasSelectedServer => SelectedServer != null;
-
-    public string CommandInput
-    {
-        get => _commandInput;
-        set => SetProperty(ref _commandInput, value);
-    }
-
+    public string CommandInput { get => _commandInput; set => SetProperty(ref _commandInput, value); }
     public bool AutoScrollConsole
     {
         get => _autoScrollConsole;
@@ -131,31 +159,27 @@ public class MainViewModel : ObservableObject
             }
         }
     }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        set => SetProperty(ref _statusMessage, value);
-    }
-
-    public bool IsBusy
-    {
-        get => _isBusy;
-        set => SetProperty(ref _isBusy, value);
-    }
-
-    public bool IsEulaAccepted
-    {
-        get => _isEulaAccepted;
-        set => SetProperty(ref _isEulaAccepted, value);
-    }
-
+    public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
+    public bool IsEulaAccepted { get => _isEulaAccepted; set => SetProperty(ref _isEulaAccepted, value); }
     public string ServerAddressDisplay => $"localhost:{_propPort}";
 
-    // Config properties
+    // Logs
+    public string? SelectedLogFile
+    {
+        get => _selectedLogFile;
+        set { if (SetProperty(ref _selectedLogFile, value)) LoadSelectedLog(); }
+    }
+    public string LogSearchText
+    {
+        get => _logSearchText;
+        set { if (SetProperty(ref _logSearchText, value)) LoadSelectedLog(); }
+    }
+
+    // Config & Software
     public string CfgName { get => _cfgName; set => SetProperty(ref _cfgName, value); }
     public string CfgServerDir { get => _cfgServerDir; set => SetProperty(ref _cfgServerDir, value); }
     public string CfgJarFileName { get => _cfgJarFileName; set => SetProperty(ref _cfgJarFileName, value); }
+    public string CfgWorkspaceRoot { get => _cfgWorkspaceRoot; set => SetProperty(ref _cfgWorkspaceRoot, value); }
     public string CfgSelectedJavaPath
     {
         get => _cfgSelectedJavaPath;
@@ -175,9 +199,12 @@ public class MainViewModel : ObservableObject
     public bool CfgNoGui { get => _cfgNoGui; set { if (SetProperty(ref _cfgNoGui, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
     public bool CfgAutoRestart { get => _cfgAutoRestart; set => SetProperty(ref _cfgAutoRestart, value); }
     public string CfgExtraJvmArgs { get => _cfgExtraJvmArgs; set { if (SetProperty(ref _cfgExtraJvmArgs, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
-    public bool CfgAutoBackupEnabled { get => _cfgAutoBackupEnabled; set => SetProperty(ref _cfgAutoBackupEnabled, value); }
-    public int CfgAutoBackupInterval { get => _cfgAutoBackupInterval; set => SetProperty(ref _cfgAutoBackupInterval, value); }
+    public bool CfgAutoBackupOnStop { get => _cfgAutoBackupOnStop; set => SetProperty(ref _cfgAutoBackupOnStop, value); }
+    public int CfgAutoBackupMinAgeHours { get => _cfgAutoBackupMinAgeHours; set => SetProperty(ref _cfgAutoBackupMinAgeHours, value); }
     public int CfgMaxBackupsToKeep { get => _cfgMaxBackupsToKeep; set => SetProperty(ref _cfgMaxBackupsToKeep, value); }
+    public bool IsInstallingJava { get => _isInstallingJava; set => SetProperty(ref _isInstallingJava, value); }
+    public double JavaInstallProgress { get => _javaInstallProgress; set => SetProperty(ref _javaInstallProgress, value); }
+    public string JavaInstallStatus { get => _javaInstallStatus; set => SetProperty(ref _javaInstallStatus, value); }
 
     public string JavaWarningText
     {
@@ -187,13 +214,12 @@ public class MainViewModel : ObservableObject
             var required = SelectedServer.Profile.RequiredJavaVersion;
             var chosen = ResolveJavaForProfile(SelectedServer.Profile, _cfgSelectedJavaPath);
             if (chosen == null)
-                return "No Java installation detected on this PC. Install Java and click Refresh.";
+                return "No Java runtime detected. Click 'Install Java 25' to download it automatically.";
             if (required.HasValue && chosen.MajorVersion > 0 && chosen.MajorVersion < required.Value)
-                return $"⚠ This server requires Java {required.Value}, but Java {chosen.MajorVersion} is selected. Install Java {required.Value} to start it.";
+                return $"This server requires Java {required.Value}, but Java {chosen.MajorVersion} is selected.";
             return "";
         }
     }
-
     public bool HasJavaWarning => !string.IsNullOrEmpty(JavaWarningText);
 
     public string LaunchCommandPreview
@@ -218,34 +244,56 @@ public class MainViewModel : ObservableObject
     // server.properties
     public string PropMotd { get => _propMotd; set => SetProperty(ref _propMotd, value); }
     public string PropPort { get => _propPort; set { if (SetProperty(ref _propPort, value)) OnPropertyChanged(nameof(ServerAddressDisplay)); } }
-    public string PropMaxPlayers { get => _propMaxPlayers; set => SetProperty(ref _propMaxPlayers, value); }
-    public string PropGamemode { get => _propGamemode; set => SetProperty(ref _propGamemode, value); }
-    public string PropDifficulty { get => _propDifficulty; set => SetProperty(ref _propDifficulty, value); }
-    public bool PropOnlineMode { get => _propOnlineMode; set => SetProperty(ref _propOnlineMode, value); }
-    public bool PropWhitelist { get => _propWhitelist; set => SetProperty(ref _propWhitelist, value); }
-    public bool PropEnforceWhitelist { get => _propEnforceWhitelist; set => SetProperty(ref _propEnforceWhitelist, value); }
-    public bool PropPvp { get => _propPvp; set => SetProperty(ref _propPvp, value); }
-    public bool PropAllowFlight { get => _propAllowFlight; set => SetProperty(ref _propAllowFlight, value); }
-    public bool PropCommandBlocks { get => _propCommandBlocks; set => SetProperty(ref _propCommandBlocks, value); }
-    public bool PropSpawnMonsters { get => _propSpawnMonsters; set => SetProperty(ref _propSpawnMonsters, value); }
-    public bool PropSpawnAnimals { get => _propSpawnAnimals; set => SetProperty(ref _propSpawnAnimals, value); }
-    public bool PropHardcore { get => _propHardcore; set => SetProperty(ref _propHardcore, value); }
-    public string PropViewDistance { get => _propViewDistance; set => SetProperty(ref _propViewDistance, value); }
-    public string PropSimDistance { get => _propSimDistance; set => SetProperty(ref _propSimDistance, value); }
+    public int PropMaxPlayers { get => _propMaxPlayers; set { if (SetProperty(ref _propMaxPlayers, Math.Clamp(value, 1, 500))) OnPropertyChanged(nameof(PropMaxPlayersKey)); } }
+    public string PropMaxPlayersKey => $"max-players={PropMaxPlayers}";
+    public string PropGamemode { get => _propGamemode; set { if (SetProperty(ref _propGamemode, value)) OnPropertyChanged(nameof(PropGamemodeKey)); } }
+    public string PropGamemodeKey => $"gamemode={PropGamemode}";
+    public string PropDifficulty { get => _propDifficulty; set { if (SetProperty(ref _propDifficulty, value)) OnPropertyChanged(nameof(PropDifficultyKey)); } }
+    public string PropDifficultyKey => $"difficulty={PropDifficulty}";
+    public bool PropCracked { get => _propCracked; set { if (SetProperty(ref _propCracked, value)) OnPropertyChanged(nameof(PropCrackedKey)); } }
+    public string PropCrackedKey => $"online-mode={(PropCracked ? "false" : "true")}";
+    public bool PropForceGamemode { get => _propForceGamemode; set { if (SetProperty(ref _propForceGamemode, value)) OnPropertyChanged(nameof(PropForceGamemodeKey)); } }
+    public string PropForceGamemodeKey => $"force-gamemode={PropForceGamemode.ToString().ToLowerInvariant()}";
+    public bool PropWhitelist { get => _propWhitelist; set { if (SetProperty(ref _propWhitelist, value)) OnPropertyChanged(nameof(PropWhitelistKey)); } }
+    public string PropWhitelistKey => $"white-list={PropWhitelist.ToString().ToLowerInvariant()}";
+    public bool PropEnforceWhitelist { get => _propEnforceWhitelist; set { if (SetProperty(ref _propEnforceWhitelist, value)) OnPropertyChanged(nameof(PropEnforceWhitelistKey)); } }
+    public string PropEnforceWhitelistKey => $"enforce-whitelist={PropEnforceWhitelist.ToString().ToLowerInvariant()}";
+    public bool PropPvp { get => _propPvp; set { if (SetProperty(ref _propPvp, value)) OnPropertyChanged(nameof(PropPvpKey)); } }
+    public string PropPvpKey => $"pvp={PropPvp.ToString().ToLowerInvariant()}";
+    public bool PropAllowFlight { get => _propAllowFlight; set { if (SetProperty(ref _propAllowFlight, value)) OnPropertyChanged(nameof(PropAllowFlightKey)); } }
+    public string PropAllowFlightKey => $"allow-flight={PropAllowFlight.ToString().ToLowerInvariant()}";
+    public bool PropCommandBlocks { get => _propCommandBlocks; set { if (SetProperty(ref _propCommandBlocks, value)) OnPropertyChanged(nameof(PropCommandBlocksKey)); } }
+    public string PropCommandBlocksKey => $"enable-command-block={PropCommandBlocks.ToString().ToLowerInvariant()}";
+    public bool PropSpawnMonsters { get => _propSpawnMonsters; set { if (SetProperty(ref _propSpawnMonsters, value)) OnPropertyChanged(nameof(PropSpawnMonstersKey)); } }
+    public string PropSpawnMonstersKey => $"spawn-monsters={PropSpawnMonsters.ToString().ToLowerInvariant()}";
+    public bool PropSpawnAnimals { get => _propSpawnAnimals; set { if (SetProperty(ref _propSpawnAnimals, value)) OnPropertyChanged(nameof(PropSpawnAnimalsKey)); } }
+    public string PropSpawnAnimalsKey => $"spawn-animals={PropSpawnAnimals.ToString().ToLowerInvariant()}";
+    public bool PropHardcore { get => _propHardcore; set { if (SetProperty(ref _propHardcore, value)) OnPropertyChanged(nameof(PropHardcoreKey)); } }
+    public string PropHardcoreKey => $"hardcore={PropHardcore.ToString().ToLowerInvariant()}";
+    public int PropViewDistance { get => _propViewDistance; set { if (SetProperty(ref _propViewDistance, Math.Clamp(value, 2, 32))) OnPropertyChanged(nameof(PropViewDistanceKey)); } }
+    public string PropViewDistanceKey => $"view-distance={PropViewDistance}";
+    public int PropSimDistance { get => _propSimDistance; set { if (SetProperty(ref _propSimDistance, Math.Clamp(value, 2, 32))) OnPropertyChanged(nameof(PropSimDistanceKey)); } }
+    public string PropSimDistanceKey => $"simulation-distance={PropSimDistance}";
+    public int PropSpawnProtection { get => _propSpawnProtection; set { if (SetProperty(ref _propSpawnProtection, Math.Clamp(value, 0, 128))) OnPropertyChanged(nameof(PropSpawnProtectionKey)); } }
+    public string PropSpawnProtectionKey => $"spawn-protection={PropSpawnProtection}";
     public string PropLevelName { get => _propLevelName; set => SetProperty(ref _propLevelName, value); }
     public string PropLevelSeed { get => _propLevelSeed; set => SetProperty(ref _propLevelSeed, value); }
-    public string PropSpawnProtection { get => _propSpawnProtection; set => SetProperty(ref _propSpawnProtection, value); }
     public bool ShowRawProperties { get => _showRawProperties; set => SetProperty(ref _showRawProperties, value); }
     public string RawPropertiesText { get => _rawPropertiesText; set => SetProperty(ref _rawPropertiesText, value); }
 
-    // Player tab
+    // Players
     public string PlayerInputName { get => _playerInputName; set => SetProperty(ref _playerInputName, value); }
     public string BanReason { get => _banReason; set => SetProperty(ref _banReason, value); }
-    public string BroadcastText { get => _broadcastText; set => SetProperty(ref _broadcastText, value); }
-    public string? SelectedOnlinePlayer { get => _selectedOnlinePlayer; set => SetProperty(ref _selectedOnlinePlayer, value); }
+    public string IpBanInput { get => _ipBanInput; set => SetProperty(ref _ipBanInput, value); }
+    public string PlayerListView { get => _playerListView; set => SetProperty(ref _playerListView, value); }
+    public PlayerCardItem? SelectedPlayerCard { get => _selectedPlayerCard; set => SetProperty(ref _selectedPlayerCard, value); }
+    public int OnlinePlayersTotal => OnlinePlayerCards.Count;
+    public int OfflinePlayersTotal => OfflinePlayerCards.Count;
+    public bool HasOnlinePlayers => OnlinePlayerCards.Count > 0;
+    public bool HasOfflinePlayers => OfflinePlayerCards.Count > 0;
 
-    // Backup tab
-    public BackupInfo? SelectedBackup { get => _selectedBackup; set => SetProperty(ref _selectedBackup, value); }
+    // Backups
+    public string NewBackupName { get => _newBackupName; set => SetProperty(ref _newBackupName, value); }
     public string BackupStatusText { get => _backupStatusText; set => SetProperty(ref _backupStatusText, value); }
     public bool IsBackingUp { get => _isBackingUp; set => SetProperty(ref _isBackingUp, value); }
 
@@ -255,50 +303,56 @@ public class MainViewModel : ObservableObject
     public RelayCommand RestartCommand { get; }
     public RelayCommand ForceKillCommand { get; }
     public RelayCommand SendConsoleCommand { get; }
-    public RelayCommand QuickCommand { get; }
     public RelayCommand ClearConsoleCommand { get; }
     public RelayCommand AcceptEulaCommand { get; }
+    public RelayCommand CopyAddressCommand { get; }
     public RelayCommand OpenFolderCommand { get; }
+    public RelayCommand OpenLogsFolderCommand { get; }
     public RelayCommand OpenBackupsFolderCommand { get; }
     public RelayCommand DeleteProfileCommand { get; }
     public RelayCommand SaveConfigCommand { get; }
     public RelayCommand ReloadConfigCommand { get; }
     public RelayCommand BrowseJarCommand { get; }
     public RelayCommand BrowseJavaCommand { get; }
+    public RelayCommand BrowseWorkspaceCommand { get; }
     public AsyncRelayCommand RefreshJavaCommand { get; }
+    public AsyncRelayCommand InstallJavaCommand { get; }
     public RelayCommand SetRamPresetCommand { get; }
-    public RelayCommand DownloadJavaHelpCommand { get; }
+    public RelayCommand StepPropertyCommand { get; }
 
-    // Player commands
+    // Logs
+    public RelayCommand RefreshLogsCommand { get; }
+    public RelayCommand CopyLogsCommand { get; }
+
+    // Players
+    public RelayCommand SetPlayerViewCommand { get; }
     public AsyncRelayCommand AddOpCommand { get; }
     public RelayCommand RemoveOpCommand { get; }
     public AsyncRelayCommand AddWhitelistCommand { get; }
     public RelayCommand RemoveWhitelistCommand { get; }
     public AsyncRelayCommand BanPlayerCommand { get; }
     public RelayCommand PardonPlayerCommand { get; }
-    public RelayCommand KickOnlinePlayerCommand { get; }
-    public RelayCommand OpOnlinePlayerCommand { get; }
-    public RelayCommand BanOnlinePlayerCommand { get; }
-    public RelayCommand BroadcastCommand { get; }
+    public RelayCommand BanIpCommand { get; }
+    public RelayCommand PardonIpCommand { get; }
+    public RelayCommand KickPlayerCommand { get; }
     public RelayCommand RefreshPlayersCommand { get; }
 
-    // Backup commands
+    // Backups
     public AsyncRelayCommand CreateBackupCommand { get; }
-    public AsyncRelayCommand RestoreBackupCommand { get; }
+    public RelayCommand RestoreBackupCommand { get; }
     public RelayCommand DeleteBackupCommand { get; }
-    public RelayCommand RefreshBackupsCommand { get; }
 
     public MainViewModel()
     {
         _settings = _store.LoadSettings();
         _autoScrollConsole = _settings.AutoScrollConsole;
+        _cfgWorkspaceRoot = _settings.DefaultServersRoot;
 
         StartCommand = new RelayCommand(StartSelected, () => SelectedServer?.CanStart == true);
         StopCommand = new RelayCommand(StopSelected, () => SelectedServer?.IsRunning == true);
         RestartCommand = new RelayCommand(RestartSelected, () => SelectedServer?.IsRunning == true);
         ForceKillCommand = new RelayCommand(ForceKillSelected, () => SelectedServer?.IsRunning == true);
         SendConsoleCommand = new RelayCommand(SendCurrentCommand, () => SelectedServer?.IsRunning == true);
-        QuickCommand = new RelayCommand(p => SendQuick(p as string), p => SelectedServer?.IsRunning == true);
         ClearConsoleCommand = new RelayCommand(() =>
         {
             if (SelectedServer == null) return;
@@ -306,33 +360,48 @@ public class MainViewModel : ObservableObject
             SelectedServer.ConsoleLines.Clear();
         }, () => SelectedServer != null);
         AcceptEulaCommand = new RelayCommand(AcceptEulaForSelected, () => SelectedServer != null);
-        OpenFolderCommand = new RelayCommand(OpenSelectedFolder, () => SelectedServer != null);
-        OpenBackupsFolderCommand = new RelayCommand(OpenBackupsFolder, () => SelectedServer != null);
+        CopyAddressCommand = new RelayCommand(() =>
+        {
+            Clipboard.SetText(ServerAddressDisplay);
+            StatusMessage = $"Copied {ServerAddressDisplay} to clipboard.";
+        });
+        OpenFolderCommand = new RelayCommand(() => { if (SelectedServer != null) OpenDirectory(SelectedServer.Profile.ServerDirectory); }, () => SelectedServer != null);
+        OpenLogsFolderCommand = new RelayCommand(() => { if (SelectedServer != null) OpenDirectory(Path.Combine(SelectedServer.Profile.ServerDirectory, "logs")); }, () => SelectedServer != null);
+        OpenBackupsFolderCommand = new RelayCommand(() => { if (SelectedServer != null) OpenDirectory(SelectedServer.Profile.BackupDirectory); }, () => SelectedServer != null);
         DeleteProfileCommand = new RelayCommand(DeleteSelectedProfile, () => SelectedServer != null);
         SaveConfigCommand = new RelayCommand(SaveConfigForSelected, () => SelectedServer != null);
         ReloadConfigCommand = new RelayCommand(LoadSelectedServerIntoUi, () => SelectedServer != null);
         BrowseJarCommand = new RelayCommand(BrowseJarForSelected, () => SelectedServer != null);
         BrowseJavaCommand = new RelayCommand(BrowseJavaExecutable);
+        BrowseWorkspaceCommand = new RelayCommand(BrowseWorkspaceRoot);
         RefreshJavaCommand = new AsyncRelayCommand(RefreshJavaAsync);
+        InstallJavaCommand = new AsyncRelayCommand(p => InstallJavaAsync(p is string s && int.TryParse(s, out var v) ? v : SelectedServer?.Profile.RequiredJavaVersion ?? 25), _ => !IsInstallingJava);
         SetRamPresetCommand = new RelayCommand(ApplyRamPreset);
-        DownloadJavaHelpCommand = new RelayCommand(OpenJavaDownloadPage);
+        StepPropertyCommand = new RelayCommand(StepProperty);
 
-        AddOpCommand = new AsyncRelayCommand(AddOpAsync, () => SelectedServer != null);
-        RemoveOpCommand = new RelayCommand(p => RemoveOp(p as OpEntry), _ => SelectedServer != null);
-        AddWhitelistCommand = new AsyncRelayCommand(AddWhitelistAsync, () => SelectedServer != null);
-        RemoveWhitelistCommand = new RelayCommand(p => RemoveWhitelist(p as WhitelistEntry), _ => SelectedServer != null);
-        BanPlayerCommand = new AsyncRelayCommand(BanPlayerAsync, () => SelectedServer != null);
-        PardonPlayerCommand = new RelayCommand(p => PardonPlayer(p as BannedPlayerEntry), _ => SelectedServer != null);
-        KickOnlinePlayerCommand = new RelayCommand(p => KickPlayer(p as string ?? SelectedOnlinePlayer), _ => SelectedServer?.IsRunning == true);
-        OpOnlinePlayerCommand = new RelayCommand(async p => await OpNameAsync(p as string ?? SelectedOnlinePlayer), _ => SelectedServer != null);
-        BanOnlinePlayerCommand = new RelayCommand(async p => await BanNameAsync(p as string ?? SelectedOnlinePlayer), _ => SelectedServer != null);
-        BroadcastCommand = new RelayCommand(SendBroadcast, () => SelectedServer?.IsRunning == true);
-        RefreshPlayersCommand = new RelayCommand(RefreshPlayerLists, () => SelectedServer != null);
+        RefreshLogsCommand = new RelayCommand(RefreshLogsList, () => SelectedServer != null);
+        CopyLogsCommand = new RelayCommand(CopyCurrentLog, () => LogLines.Count > 0);
 
-        CreateBackupCommand = new AsyncRelayCommand(() => CreateBackupForProfileAsync(SelectedServer), () => SelectedServer != null && !IsBackingUp);
-        RestoreBackupCommand = new AsyncRelayCommand(RestoreSelectedBackupAsync, () => SelectedServer != null && SelectedBackup != null && SelectedServer.CanStart);
-        DeleteBackupCommand = new RelayCommand(DeleteSelectedBackup, () => SelectedBackup != null);
-        RefreshBackupsCommand = new RelayCommand(RefreshBackupsAndWorlds, () => SelectedServer != null);
+        SetPlayerViewCommand = new RelayCommand(p => PlayerListView = p as string ?? "All");
+        AddOpCommand = new AsyncRelayCommand(p => OpNameAsync(p as string ?? PlayerInputName), _ => SelectedServer != null);
+        RemoveOpCommand = new RelayCommand(p => RemoveOp(p is OpEntry e ? e.Name : p as string), _ => SelectedServer != null);
+        AddWhitelistCommand = new AsyncRelayCommand(p => AddWhitelistAsync(p as string ?? PlayerInputName), _ => SelectedServer != null);
+        RemoveWhitelistCommand = new RelayCommand(p => RemoveWhitelist(p is WhitelistEntry e ? e.Name : p as string), _ => SelectedServer != null);
+        BanPlayerCommand = new AsyncRelayCommand(p => BanNameAsync(p as string ?? PlayerInputName), _ => SelectedServer != null);
+        PardonPlayerCommand = new RelayCommand(p => PardonPlayer(p is BannedPlayerEntry e ? e.Name : p as string), _ => SelectedServer != null);
+        BanIpCommand = new RelayCommand(BanIpAddress, () => SelectedServer != null);
+        PardonIpCommand = new RelayCommand(p => PardonIp(p as BannedIpEntry), _ => SelectedServer != null);
+        KickPlayerCommand = new RelayCommand(p => KickPlayer(p as string ?? SelectedPlayerCard?.Name), _ => SelectedServer?.IsRunning == true);
+        RefreshPlayersCommand = new RelayCommand(() =>
+        {
+            if (SelectedServer?.IsRunning == true)
+                SelectedServer.ProcessService.SendCommand("list", echo: false);
+            RefreshPlayerLists();
+        }, () => SelectedServer != null);
+
+        CreateBackupCommand = new AsyncRelayCommand(() => CreateManualBackupAsync(), () => SelectedServer != null && !IsBackingUp);
+        RestoreBackupCommand = new RelayCommand(async p => await RestoreBackupAsync(p as BackupInfo), p => SelectedServer != null && SelectedServer.CanStart && p is BackupInfo);
+        DeleteBackupCommand = new RelayCommand(p => DeleteBackup(p as BackupInfo), p => p is BackupInfo);
 
         LoadProfilesFromDisk();
 
@@ -350,79 +419,41 @@ public class MainViewModel : ObservableObject
     private void LoadProfilesFromDisk()
     {
         var profiles = _store.LoadProfiles();
-
-        // First-run convenience: auto-detect any existing server jar in the working directory
-        if (profiles.Count == 0)
-        {
-            var autoProfile = TryDetectExistingJarInFolder(Environment.CurrentDirectory);
-            if (autoProfile != null)
-            {
-                profiles.Add(autoProfile);
-                _store.SaveProfiles(profiles);
-            }
-        }
-
         foreach (var profile in profiles)
-        {
             AttachProfile(profile);
-        }
 
         SelectedServer = Servers.FirstOrDefault(s => s.Profile.Id == _settings.LastSelectedProfileId)
                          ?? Servers.FirstOrDefault();
     }
 
-    private static ServerProfile? TryDetectExistingJarInFolder(string folder)
-    {
-        if (!Directory.Exists(folder)) return null;
-        try
-        {
-            var jar = Directory.EnumerateFiles(folder, "*.jar")
-                .FirstOrDefault(f =>
-                {
-                    var name = Path.GetFileName(f).ToLowerInvariant();
-                    return name.StartsWith("paper") || name.StartsWith("purpur") ||
-                           name.StartsWith("fabric") || name.StartsWith("vanilla") ||
-                           name == "server.jar";
-                });
+    public bool NeedsOnboarding => !_settings.OnboardingCompleted && Servers.Count == 0;
 
-            if (jar == null) return null;
-            var meta = JavaDetectorService.InspectServerJar(jar);
-            return new ServerProfile
-            {
-                Name = meta.Software == ServerSoftware.Custom
-                    ? Path.GetFileNameWithoutExtension(jar)
-                    : $"{meta.Software} {meta.MinecraftVersion}",
-                ServerDirectory = folder,
-                JarFileName = Path.GetFileName(jar),
-                Software = meta.Software,
-                MinecraftVersion = meta.MinecraftVersion,
-                RequiredJavaVersion = meta.RequiredJavaVersion
-            };
-        }
-        catch
-        {
-            return null;
-        }
+    public void CompleteOnboarding(string workspaceRoot, ServerProfile? firstProfile)
+    {
+        _settings.DefaultServersRoot = workspaceRoot;
+        _settings.OnboardingCompleted = true;
+        CfgWorkspaceRoot = workspaceRoot;
+        _store.SaveSettings(_settings);
+
+        if (firstProfile != null)
+            AddProfile(firstProfile, select: true);
     }
 
     public ServerProfileItemViewModel AddProfile(ServerProfile profile, bool select = true)
     {
         var vm = AttachProfile(profile);
+        _settings.OnboardingCompleted = true;
+        _store.SaveSettings(_settings);
         PersistProfiles();
-        if (select)
-            SelectedServer = vm;
-        StatusMessage = $"Added server profile '{profile.Name}'.";
+        if (select) SelectedServer = vm;
+        StatusMessage = $"Added '{profile.Name}'.";
         return vm;
     }
 
     private ServerProfileItemViewModel AttachProfile(ServerProfile profile)
     {
         var vm = new ServerProfileItemViewModel(profile);
-
-        vm.ProcessService.OutputReceived += line =>
-        {
-            vm.PendingConsoleLines.Enqueue(line);
-        };
+        vm.ProcessService.OutputReceived += line => vm.PendingConsoleLines.Enqueue(line);
 
         vm.ProcessService.StateChanged += newState =>
         {
@@ -435,15 +466,14 @@ public class MainViewModel : ObservableObject
                 {
                     vm.PendingConsoleLines.Enqueue(new ConsoleLine
                     {
-                        Text = "Auto-restart on crash is enabled. Restarting in 3 seconds...",
+                        Text = "Auto-restart enabled. Restarting in 3 seconds...",
                         Level = ConsoleLineLevel.Warn
                     });
                     _ = Task.Delay(3000).ContinueWith(_ =>
                     {
                         Application.Current?.Dispatcher.BeginInvoke(() =>
                         {
-                            if (vm.State == ServerState.Crashed)
-                                StartProfile(vm);
+                            if (vm.State == ServerState.Crashed) StartProfile(vm);
                         });
                     });
                 }
@@ -451,7 +481,8 @@ public class MainViewModel : ObservableObject
                 if (newState == ServerState.Online && prev == ServerState.Starting)
                 {
                     StatusMessage = $"'{vm.Name}' is now Online!";
-                    RefreshPlayerLists();
+                    vm.ProcessService.SendCommand("list", echo: false);
+                    if (SelectedServer == vm) RefreshPlayerLists();
                 }
                 else if (newState == ServerState.Offline)
                 {
@@ -459,6 +490,12 @@ public class MainViewModel : ObservableObject
                     vm.MemoryMb = 0;
                     vm.CpuPercent = 0;
                     StatusMessage = $"'{vm.Name}' stopped.";
+
+                    if (prev is ServerState.Stopping or ServerState.Online && BackupService.ShouldAutoBackupOnStop(vm.Profile))
+                    {
+                        _ = CreateBackupForProfileAsync(vm, customName: null, isAutomatic: true);
+                    }
+                    if (SelectedServer == vm) RefreshPlayerLists();
                 }
 
                 RelayCommand.RaiseCanExecuteChanged();
@@ -469,17 +506,10 @@ public class MainViewModel : ObservableObject
         {
             Application.Current?.Dispatcher.BeginInvoke(() =>
             {
-                List<string> snapshot;
-                lock (vm.ProcessService.OnlinePlayers)
-                    snapshot = vm.ProcessService.OnlinePlayers.OrderBy(p => p).ToList();
-
-                vm.OnlinePlayerCount = snapshot.Count;
-                if (SelectedServer == vm)
-                {
-                    OnlinePlayers.Clear();
-                    foreach (var p in snapshot)
-                        OnlinePlayers.Add(p);
-                }
+                int count;
+                lock (vm.ProcessService.OnlinePlayers) count = vm.ProcessService.OnlinePlayers.Count;
+                vm.OnlinePlayerCount = count;
+                if (SelectedServer == vm) RefreshPlayerLists();
             });
         };
 
@@ -487,25 +517,47 @@ public class MainViewModel : ObservableObject
         return vm;
     }
 
-    public void PersistProfiles()
-    {
-        _store.SaveProfiles(Servers.Select(s => s.Profile));
-    }
+    public void PersistProfiles() => _store.SaveProfiles(Servers.Select(s => s.Profile));
 
     public async Task RefreshJavaAsync()
     {
-        StatusMessage = "Scanning for installed Java runtimes...";
         var found = await _javaDetector.DetectInstallationsAsync();
         JavaInstallations.Clear();
-        foreach (var j in found)
-            JavaInstallations.Add(j);
-
+        foreach (var j in found) JavaInstallations.Add(j);
         OnPropertyChanged(nameof(JavaWarningText));
         OnPropertyChanged(nameof(HasJavaWarning));
         OnPropertyChanged(nameof(LaunchCommandPreview));
-        StatusMessage = found.Count > 0
-            ? $"Detected {found.Count} Java installation(s)."
-            : "No Java installations detected.";
+    }
+
+    private async Task InstallJavaAsync(int majorVersion)
+    {
+        IsInstallingJava = true;
+        JavaInstallProgress = 0;
+        JavaInstallStatus = $"Preparing Java {majorVersion} download...";
+
+        try
+        {
+            var progress = new Progress<DownloadProgress>(p =>
+            {
+                JavaInstallProgress = p.Percent;
+                JavaInstallStatus = p.StatusText;
+            });
+            var exe = await _javaInstaller.InstallTemurinAsync(majorVersion, progress);
+            await RefreshJavaAsync();
+            CfgSelectedJavaPath = exe;
+            StatusMessage = $"Installed Java {majorVersion} successfully!";
+            JavaInstallStatus = $"Installed Java {majorVersion}!";
+        }
+        catch (Exception ex)
+        {
+            JavaInstallStatus = $"Failed: {ex.Message}";
+            MessageBox.Show($"Could not install Java {majorVersion}:\n{ex.Message}", "Java Install Error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsInstallingJava = false;
+        }
     }
 
     private JavaInstallation? ResolveJavaForProfile(ServerProfile profile, string? overridePath = null)
@@ -517,7 +569,6 @@ public class MainViewModel : ObservableObject
             if (match != null) return match;
             return _javaDetector.InspectJavaExecutable(path);
         }
-
         return _javaDetector.SelectBestJava(JavaInstallations, profile.RequiredJavaVersion);
     }
 
@@ -525,12 +576,16 @@ public class MainViewModel : ObservableObject
     {
         if (SelectedServer == null)
         {
-            OnlinePlayers.Clear();
+            OnlinePlayerCards.Clear();
+            OfflinePlayerCards.Clear();
             Ops.Clear();
             Whitelist.Clear();
             BannedPlayers.Clear();
+            BannedIps.Clear();
             Backups.Clear();
             Worlds.Clear();
+            LogFiles.Clear();
+            LogLines.Clear();
             return;
         }
 
@@ -539,14 +594,15 @@ public class MainViewModel : ObservableObject
         CfgServerDir = p.ServerDirectory;
         CfgJarFileName = p.JarFileName;
         CfgSelectedJavaPath = p.JavaPath;
+        CfgWorkspaceRoot = _settings.DefaultServersRoot;
         CfgMinMemoryMb = p.MinMemoryMb;
         CfgMaxMemoryMb = p.MaxMemoryMb;
         CfgUseAikarFlags = p.UseAikarFlags;
         CfgNoGui = p.NoGui;
         CfgAutoRestart = p.AutoRestartOnCrash;
         CfgExtraJvmArgs = p.ExtraJvmArgs;
-        CfgAutoBackupEnabled = p.AutoBackupEnabled;
-        CfgAutoBackupInterval = p.AutoBackupIntervalMinutes;
+        CfgAutoBackupOnStop = p.AutoBackupOnStop;
+        CfgAutoBackupMinAgeHours = p.AutoBackupMinAgeHours;
         CfgMaxBackupsToKeep = p.MaxBackupsToKeep;
 
         IsEulaAccepted = ServerPropertiesService.IsEulaAccepted(p.ServerDirectory);
@@ -554,10 +610,11 @@ public class MainViewModel : ObservableObject
         var props = ServerPropertiesService.Load(p.ServerDirectory);
         PropMotd = props.GetValueOrDefault("motd", "A Minecraft Server");
         PropPort = props.GetValueOrDefault("server-port", "25565");
-        PropMaxPlayers = props.GetValueOrDefault("max-players", "20");
+        PropMaxPlayers = GetInt(props, "max-players", 20);
         PropGamemode = props.GetValueOrDefault("gamemode", "survival");
         PropDifficulty = props.GetValueOrDefault("difficulty", "normal");
-        PropOnlineMode = GetBool(props, "online-mode", true);
+        PropCracked = !GetBool(props, "online-mode", true);
+        PropForceGamemode = GetBool(props, "force-gamemode", false);
         PropWhitelist = GetBool(props, "white-list", false);
         PropEnforceWhitelist = GetBool(props, "enforce-whitelist", false);
         PropPvp = GetBool(props, "pvp", true);
@@ -566,22 +623,16 @@ public class MainViewModel : ObservableObject
         PropSpawnMonsters = GetBool(props, "spawn-monsters", true);
         PropSpawnAnimals = GetBool(props, "spawn-animals", true);
         PropHardcore = GetBool(props, "hardcore", false);
-        PropViewDistance = props.GetValueOrDefault("view-distance", "10");
-        PropSimDistance = props.GetValueOrDefault("simulation-distance", "10");
+        PropViewDistance = GetInt(props, "view-distance", 10);
+        PropSimDistance = GetInt(props, "simulation-distance", 10);
+        PropSpawnProtection = GetInt(props, "spawn-protection", 16);
         PropLevelName = props.GetValueOrDefault("level-name", "world");
         PropLevelSeed = props.GetValueOrDefault("level-seed", "");
-        PropSpawnProtection = props.GetValueOrDefault("spawn-protection", "16");
         RawPropertiesText = ServerPropertiesService.LoadRaw(p.ServerDirectory);
-
-        OnlinePlayers.Clear();
-        lock (SelectedServer.ProcessService.OnlinePlayers)
-        {
-            foreach (var pl in SelectedServer.ProcessService.OnlinePlayers.OrderBy(x => x))
-                OnlinePlayers.Add(pl);
-        }
 
         RefreshPlayerLists();
         RefreshBackupsAndWorlds();
+        RefreshLogsList();
     }
 
     private void SaveConfigForSelected()
@@ -599,9 +650,15 @@ public class MainViewModel : ObservableObject
         p.NoGui = CfgNoGui;
         p.AutoRestartOnCrash = CfgAutoRestart;
         p.ExtraJvmArgs = CfgExtraJvmArgs;
-        p.AutoBackupEnabled = CfgAutoBackupEnabled;
-        p.AutoBackupIntervalMinutes = Math.Max(5, CfgAutoBackupInterval);
+        p.AutoBackupOnStop = CfgAutoBackupOnStop;
+        p.AutoBackupMinAgeHours = Math.Max(1, CfgAutoBackupMinAgeHours);
         p.MaxBackupsToKeep = Math.Max(1, CfgMaxBackupsToKeep);
+
+        if (!string.IsNullOrWhiteSpace(CfgWorkspaceRoot))
+        {
+            _settings.DefaultServersRoot = CfgWorkspaceRoot.Trim();
+            _store.SaveSettings(_settings);
+        }
 
         if (File.Exists(p.JarFullPath))
         {
@@ -622,10 +679,11 @@ public class MainViewModel : ObservableObject
             {
                 ["motd"] = PropMotd,
                 ["server-port"] = PropPort,
-                ["max-players"] = PropMaxPlayers,
+                ["max-players"] = PropMaxPlayers.ToString(),
                 ["gamemode"] = PropGamemode,
                 ["difficulty"] = PropDifficulty,
-                ["online-mode"] = PropOnlineMode ? "true" : "false",
+                ["online-mode"] = PropCracked ? "false" : "true",
+                ["force-gamemode"] = PropForceGamemode ? "true" : "false",
                 ["white-list"] = PropWhitelist ? "true" : "false",
                 ["enforce-whitelist"] = PropEnforceWhitelist ? "true" : "false",
                 ["pvp"] = PropPvp ? "true" : "false",
@@ -634,11 +692,11 @@ public class MainViewModel : ObservableObject
                 ["spawn-monsters"] = PropSpawnMonsters ? "true" : "false",
                 ["spawn-animals"] = PropSpawnAnimals ? "true" : "false",
                 ["hardcore"] = PropHardcore ? "true" : "false",
-                ["view-distance"] = PropViewDistance,
-                ["simulation-distance"] = PropSimDistance,
+                ["view-distance"] = PropViewDistance.ToString(),
+                ["simulation-distance"] = PropSimDistance.ToString(),
                 ["level-name"] = PropLevelName,
                 ["level-seed"] = PropLevelSeed,
-                ["spawn-protection"] = PropSpawnProtection
+                ["spawn-protection"] = PropSpawnProtection.ToString()
             };
             ServerPropertiesService.Save(p.ServerDirectory, updates);
             RawPropertiesText = ServerPropertiesService.LoadRaw(p.ServerDirectory);
@@ -649,61 +707,52 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(JavaWarningText));
         OnPropertyChanged(nameof(HasJavaWarning));
         OnPropertyChanged(nameof(LaunchCommandPreview));
-        StatusMessage = $"Saved settings for '{p.Name}'. Restart server if running to apply changes.";
+        StatusMessage = $"Saved settings for '{p.Name}'.";
     }
 
-    private void StartSelected()
+    private void StepProperty(object? param)
     {
-        if (SelectedServer != null)
-            StartProfile(SelectedServer);
+        if (param is not string s) return;
+        var parts = s.Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var delta)) return;
+
+        switch (parts[0])
+        {
+            case "max-players": PropMaxPlayers += delta; break;
+            case "view-distance": PropViewDistance += delta; break;
+            case "simulation-distance": PropSimDistance += delta; break;
+            case "spawn-protection": PropSpawnProtection += delta; break;
+        }
     }
+
+    private void StartSelected() { if (SelectedServer != null) StartProfile(SelectedServer); }
 
     private void StartProfile(ServerProfileItemViewModel vm)
     {
         if (!vm.CanStart) return;
-
-        // Check EULA
         if (!ServerPropertiesService.IsEulaAccepted(vm.Profile.ServerDirectory))
         {
             var result = MessageBox.Show(
-                "You need to accept the Minecraft EULA (https://aka.ms/MinecraftEULA) before starting this server.\n\nAccept EULA now and start the server?",
-                "Accept Minecraft EULA",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
+                "Accept the Minecraft EULA (https://aka.ms/MinecraftEULA) and start the server?",
+                "Accept Minecraft EULA", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes) return;
             ServerPropertiesService.AcceptEula(vm.Profile.ServerDirectory);
             if (SelectedServer == vm) IsEulaAccepted = true;
         }
 
         var java = ResolveJavaForProfile(vm.Profile);
-        if (java == null)
+        if (java == null || (vm.Profile.RequiredJavaVersion.HasValue && java.MajorVersion < vm.Profile.RequiredJavaVersion.Value))
         {
-            var dl = MessageBox.Show(
-                "No Java runtime was found on your PC.\n\nWould you like to open the Eclipse Temurin download page?",
-                "Java Not Found",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (dl == MessageBoxResult.Yes) OpenJavaDownloadPage();
-            return;
-        }
-
-        if (vm.Profile.RequiredJavaVersion.HasValue && java.MajorVersion < vm.Profile.RequiredJavaVersion.Value)
-        {
-            var cont = MessageBox.Show(
-                $"This server ({vm.VersionBadge}) requires Java {vm.Profile.RequiredJavaVersion.Value}, but the selected Java is Java {java.MajorVersion} ({java.VersionString}).\n\n" +
-                $"Click 'Yes' to open the Java {vm.Profile.RequiredJavaVersion.Value} download page (recommended), or 'No' to try launching anyway.",
-                "Java Version Mismatch",
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Warning);
-
-            if (cont == MessageBoxResult.Yes)
+            var req = vm.Profile.RequiredJavaVersion ?? 25;
+            var ask = MessageBox.Show(
+                $"This server needs Java {req}. Download and install Eclipse Temurin Java {req} automatically now?",
+                "Java Required", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (ask == MessageBoxResult.Yes)
             {
-                OpenJavaDownloadPage();
-                return;
+                ActiveSection = "Software";
+                _ = InstallJavaAsync(req);
             }
-            if (cont == MessageBoxResult.Cancel)
-                return;
+            return;
         }
 
         vm.Profile.LastStartedAt = DateTime.UtcNow;
@@ -718,19 +767,14 @@ public class MainViewModel : ObservableObject
     {
         var vm = SelectedServer;
         if (vm == null || !vm.IsRunning) return;
-
-        StatusMessage = $"Restarting '{vm.Name}'...";
         vm.ProcessService.StopGracefully();
-
         _ = Task.Run(async () =>
         {
             for (int i = 0; i < 60 && vm.ProcessService.IsRunning; i++)
                 await Task.Delay(500);
-
             Application.Current?.Dispatcher.BeginInvoke(() =>
             {
-                if (!vm.ProcessService.IsRunning)
-                    StartProfile(vm);
+                if (!vm.ProcessService.IsRunning) StartProfile(vm);
             });
         });
     }
@@ -740,12 +784,9 @@ public class MainViewModel : ObservableObject
         if (SelectedServer == null || !SelectedServer.IsRunning) return;
         if (_settings.PromptBeforeForceKill)
         {
-            var result = MessageBox.Show(
-                "Force killing can cause unsaved world data loss.\n\nAre you sure you want to kill the server process?",
-                "Force Kill Server",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (result != MessageBoxResult.Yes) return;
+            if (MessageBox.Show("Force killing can lose unsaved world data. Continue?", "Force Kill",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
         }
         SelectedServer.ProcessService.ForceKill();
     }
@@ -764,7 +805,6 @@ public class MainViewModel : ObservableObject
     {
         if (SelectedServer == null || SelectedServer.CommandHistory.Count == 0) return;
         var hist = SelectedServer.CommandHistory;
-
         if (_historyIndex == -1)
         {
             if (direction < 0) _historyIndex = hist.Count - 1;
@@ -773,22 +813,10 @@ public class MainViewModel : ObservableObject
         else
         {
             _historyIndex += direction;
-            if (_historyIndex >= hist.Count)
-            {
-                _historyIndex = -1;
-                CommandInput = string.Empty;
-                return;
-            }
+            if (_historyIndex >= hist.Count) { _historyIndex = -1; CommandInput = string.Empty; return; }
             if (_historyIndex < 0) _historyIndex = 0;
         }
-
         CommandInput = hist[_historyIndex];
-    }
-
-    private void SendQuick(string? command)
-    {
-        if (SelectedServer == null || string.IsNullOrWhiteSpace(command)) return;
-        SelectedServer.ProcessService.SendCommand(command);
     }
 
     private void AcceptEulaForSelected()
@@ -796,35 +824,7 @@ public class MainViewModel : ObservableObject
         if (SelectedServer == null) return;
         ServerPropertiesService.AcceptEula(SelectedServer.Profile.ServerDirectory);
         IsEulaAccepted = true;
-        StatusMessage = "EULA accepted (eula=true).";
-    }
-
-    private void OpenSelectedFolder()
-    {
-        if (SelectedServer == null) return;
-        OpenDirectory(SelectedServer.Profile.ServerDirectory);
-    }
-
-    private void OpenBackupsFolder()
-    {
-        if (SelectedServer == null) return;
-        OpenDirectory(SelectedServer.Profile.BackupDirectory);
-    }
-
-    private static void OpenDirectory(string path)
-    {
-        Directory.CreateDirectory(path);
-        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
-    }
-
-    private void OpenJavaDownloadPage()
-    {
-        var ver = SelectedServer?.Profile.RequiredJavaVersion ?? 21;
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = $"https://adoptium.net/temurin/releases/?version={ver}&os=windows&arch=x64",
-            UseShellExecute = true
-        });
+        StatusMessage = "EULA accepted.";
     }
 
     private void DeleteSelectedProfile()
@@ -836,16 +836,11 @@ public class MainViewModel : ObservableObject
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        if (MessageBox.Show($"Remove '{SelectedServer.Name}' from SmeshLauncher?\n(Files on disk will NOT be deleted.)",
+                "Remove Profile", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
 
-        var result = MessageBox.Show(
-            $"Remove server profile '{SelectedServer.Name}' from the launcher?\n\n(Your server files on disk will NOT be deleted.)",
-            "Remove Server Profile",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (result != MessageBoxResult.Yes) return;
-        var toRemove = SelectedServer;
-        Servers.Remove(toRemove);
+        Servers.Remove(SelectedServer);
         PersistProfiles();
         SelectedServer = Servers.FirstOrDefault();
     }
@@ -853,12 +848,7 @@ public class MainViewModel : ObservableObject
     private void BrowseJarForSelected()
     {
         if (SelectedServer == null) return;
-        var dlg = new OpenFileDialog
-        {
-            Title = "Select Server JAR",
-            Filter = "Java Archive (*.jar)|*.jar",
-            InitialDirectory = Directory.Exists(CfgServerDir) ? CfgServerDir : Environment.CurrentDirectory
-        };
+        var dlg = new OpenFileDialog { Title = "Select Server JAR", Filter = "Java Archive (*.jar)|*.jar" };
         if (dlg.ShowDialog() == true)
         {
             CfgServerDir = Path.GetDirectoryName(dlg.FileName) ?? CfgServerDir;
@@ -869,17 +859,25 @@ public class MainViewModel : ObservableObject
 
     private void BrowseJavaExecutable()
     {
-        var dlg = new OpenFileDialog
-        {
-            Title = "Select java.exe",
-            Filter = "Java Executable (java.exe)|java.exe|Executables (*.exe)|*.exe"
-        };
+        var dlg = new OpenFileDialog { Title = "Select java.exe", Filter = "java.exe|java.exe|Executables (*.exe)|*.exe" };
         if (dlg.ShowDialog() == true)
         {
             var info = _javaDetector.InspectJavaExecutable(dlg.FileName);
             if (info != null && !JavaInstallations.Any(j => j.ExecutablePath.Equals(info.ExecutablePath, StringComparison.OrdinalIgnoreCase)))
                 JavaInstallations.Insert(0, info);
             CfgSelectedJavaPath = dlg.FileName;
+        }
+    }
+
+    private void BrowseWorkspaceRoot()
+    {
+        var dlg = new OpenFolderDialog { Title = "Select Servers Workspace Folder" };
+        if (dlg.ShowDialog() == true)
+        {
+            CfgWorkspaceRoot = dlg.FolderName;
+            _settings.DefaultServersRoot = dlg.FolderName;
+            _store.SaveSettings(_settings);
+            StatusMessage = $"Workspace folder updated to {dlg.FolderName}";
         }
     }
 
@@ -892,146 +890,239 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    // ---- Logs ----
+    public void RefreshLogsList()
+    {
+        if (SelectedServer == null) return;
+        var prev = SelectedLogFile;
+        var files = LogFileService.ListLogFiles(SelectedServer.Profile.ServerDirectory);
+        LogFiles.Clear();
+        foreach (var f in files) LogFiles.Add(f);
+        SelectedLogFile = prev != null && files.Contains(prev) ? prev : files.FirstOrDefault();
+    }
+
+    private void LoadSelectedLog()
+    {
+        LogLines.Clear();
+        if (SelectedServer == null || string.IsNullOrWhiteSpace(SelectedLogFile)) return;
+        foreach (var line in LogFileService.ReadLogFile(SelectedServer.Profile.ServerDirectory, SelectedLogFile, LogSearchText))
+            LogLines.Add(line);
+    }
+
+    private void CopyCurrentLog()
+    {
+        var text = string.Join(Environment.NewLine, LogLines.Select(l => l.Text));
+        Clipboard.SetText(text);
+        StatusMessage = $"Copied {LogLines.Count} log lines.";
+    }
+
+    // ---- Players (FIXED: usercache + online stdout + banned IPs + avatars!) ----
     public void RefreshPlayerLists()
     {
         if (SelectedServer == null) return;
         var dir = SelectedServer.Profile.ServerDirectory;
 
-        Ops.Clear();
-        foreach (var op in PlayerManagementService.LoadOps(dir))
-            Ops.Add(op);
+        var ops = PlayerManagementService.LoadOps(dir);
+        var wl = PlayerManagementService.LoadWhitelist(dir);
+        var bans = PlayerManagementService.LoadBannedPlayers(dir);
+        var banIps = PlayerManagementService.LoadBannedIps(dir);
+        var cache = PlayerManagementService.LoadUserCache(dir);
 
-        Whitelist.Clear();
-        foreach (var wl in PlayerManagementService.LoadWhitelist(dir))
-            Whitelist.Add(wl);
+        Ops.Clear(); foreach (var o in ops) Ops.Add(o);
+        Whitelist.Clear(); foreach (var w in wl) Whitelist.Add(w);
+        BannedPlayers.Clear(); foreach (var b in bans) BannedPlayers.Add(b);
+        BannedIps.Clear(); foreach (var bi in banIps) BannedIps.Add(bi);
 
-        BannedPlayers.Clear();
-        foreach (var ban in PlayerManagementService.LoadBannedPlayers(dir))
-            BannedPlayers.Add(ban);
+        HashSet<string> onlineSet;
+        lock (SelectedServer.ProcessService.OnlinePlayers)
+            onlineSet = new HashSet<string>(SelectedServer.ProcessService.OnlinePlayers, StringComparer.OrdinalIgnoreCase);
+
+        var opNames = new HashSet<string>(ops.Select(o => o.Name), StringComparer.OrdinalIgnoreCase);
+        var wlNames = new HashSet<string>(wl.Select(w => w.Name), StringComparer.OrdinalIgnoreCase);
+        var banNames = new HashSet<string>(bans.Select(b => b.Name), StringComparer.OrdinalIgnoreCase);
+
+        // Union of everyone known across online + usercache + ops + whitelist + bans
+        var allKnown = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in onlineSet) allKnown[n] = "";
+        foreach (var c in cache) if (!string.IsNullOrWhiteSpace(c.Name)) allKnown[c.Name] = c.Uuid;
+        foreach (var o in ops) if (!string.IsNullOrWhiteSpace(o.Name)) allKnown.TryAdd(o.Name, o.Uuid);
+        foreach (var w in wl) if (!string.IsNullOrWhiteSpace(w.Name)) allKnown.TryAdd(w.Name, w.Uuid);
+        foreach (var b in bans) if (!string.IsNullOrWhiteSpace(b.Name)) allKnown.TryAdd(b.Name, b.Uuid);
+
+        OnlinePlayerCards.Clear();
+        OfflinePlayerCards.Clear();
+
+        foreach (var kv in allKnown.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var card = new PlayerCardItem
+            {
+                Name = kv.Key,
+                Uuid = kv.Value,
+                IsOnline = onlineSet.Contains(kv.Key),
+                IsOp = opNames.Contains(kv.Key),
+                IsWhitelisted = wlNames.Contains(kv.Key),
+                IsBanned = banNames.Contains(kv.Key)
+            };
+
+            if (card.IsOnline) OnlinePlayerCards.Add(card);
+            else OfflinePlayerCards.Add(card);
+
+            _ = LoadAvatarAsync(card);
+        }
+
+        OnPropertyChanged(nameof(OnlinePlayersTotal));
+        OnPropertyChanged(nameof(OfflinePlayersTotal));
+        OnPropertyChanged(nameof(HasOnlinePlayers));
+        OnPropertyChanged(nameof(HasOfflinePlayers));
     }
 
-    private async Task AddOpAsync() => await OpNameAsync(PlayerInputName);
+    private static async Task LoadAvatarAsync(PlayerCardItem card)
+    {
+        var img = await PlayerManagementService.GetPlayerAvatarAsync(card.Name);
+        if (img != null)
+        {
+            Application.Current?.Dispatcher.BeginInvoke(() => card.Avatar = img);
+        }
+    }
 
     private async Task OpNameAsync(string? rawName)
     {
         if (SelectedServer == null || string.IsNullOrWhiteSpace(rawName)) return;
         var name = rawName.Trim();
-
         if (SelectedServer.IsRunning)
         {
             SelectedServer.ProcessService.SendCommand($"op {name}");
             await Task.Delay(400);
-            RefreshPlayerLists();
         }
         else
         {
-            var (uuid, canonical) = await PlayerManagementService.ResolvePlayerUuidAsync(name, PropOnlineMode);
+            var (uuid, canonical) = await PlayerManagementService.ResolvePlayerUuidAsync(name, !PropCracked);
             var list = PlayerManagementService.LoadOps(SelectedServer.Profile.ServerDirectory);
             if (!list.Any(o => o.Name.Equals(canonical, StringComparison.OrdinalIgnoreCase)))
             {
                 list.Add(new OpEntry { Uuid = uuid, Name = canonical, Level = 4 });
                 PlayerManagementService.SaveOps(SelectedServer.Profile.ServerDirectory, list);
             }
-            RefreshPlayerLists();
         }
-
         PlayerInputName = "";
+        RefreshPlayerLists();
         StatusMessage = $"Granted Op to {name}.";
     }
 
-    private void RemoveOp(OpEntry? entry)
+    private void RemoveOp(string? name)
     {
-        if (SelectedServer == null || entry == null) return;
-        if (SelectedServer.IsRunning)
-        {
-            SelectedServer.ProcessService.SendCommand($"deop {entry.Name}");
-        }
+        if (SelectedServer == null || string.IsNullOrWhiteSpace(name)) return;
+        if (SelectedServer.IsRunning) SelectedServer.ProcessService.SendCommand($"deop {name}");
         var list = PlayerManagementService.LoadOps(SelectedServer.Profile.ServerDirectory)
-            .Where(o => !o.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            .Where(o => !o.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
         PlayerManagementService.SaveOps(SelectedServer.Profile.ServerDirectory, list);
         RefreshPlayerLists();
-        StatusMessage = $"Removed Op from {entry.Name}.";
+        StatusMessage = $"Removed Op from {name}.";
     }
 
-    private async Task AddWhitelistAsync()
+    private async Task AddWhitelistAsync(string? rawName)
     {
-        if (SelectedServer == null || string.IsNullOrWhiteSpace(PlayerInputName)) return;
-        var name = PlayerInputName.Trim();
-
+        if (SelectedServer == null || string.IsNullOrWhiteSpace(rawName)) return;
+        var name = rawName.Trim();
         if (SelectedServer.IsRunning)
         {
             SelectedServer.ProcessService.SendCommand($"whitelist add {name}");
             await Task.Delay(400);
-            RefreshPlayerLists();
         }
         else
         {
-            var (uuid, canonical) = await PlayerManagementService.ResolvePlayerUuidAsync(name, PropOnlineMode);
+            var (uuid, canonical) = await PlayerManagementService.ResolvePlayerUuidAsync(name, !PropCracked);
             var list = PlayerManagementService.LoadWhitelist(SelectedServer.Profile.ServerDirectory);
             if (!list.Any(w => w.Name.Equals(canonical, StringComparison.OrdinalIgnoreCase)))
             {
                 list.Add(new WhitelistEntry { Uuid = uuid, Name = canonical });
                 PlayerManagementService.SaveWhitelist(SelectedServer.Profile.ServerDirectory, list);
             }
-            RefreshPlayerLists();
         }
-
         PlayerInputName = "";
+        RefreshPlayerLists();
         StatusMessage = $"Added {name} to whitelist.";
     }
 
-    private void RemoveWhitelist(WhitelistEntry? entry)
+    private void RemoveWhitelist(string? name)
     {
-        if (SelectedServer == null || entry == null) return;
-        if (SelectedServer.IsRunning)
-            SelectedServer.ProcessService.SendCommand($"whitelist remove {entry.Name}");
+        if (SelectedServer == null || string.IsNullOrWhiteSpace(name)) return;
+        if (SelectedServer.IsRunning) SelectedServer.ProcessService.SendCommand($"whitelist remove {name}");
         var list = PlayerManagementService.LoadWhitelist(SelectedServer.Profile.ServerDirectory)
-            .Where(w => !w.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            .Where(w => !w.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
         PlayerManagementService.SaveWhitelist(SelectedServer.Profile.ServerDirectory, list);
         RefreshPlayerLists();
-        StatusMessage = $"Removed {entry.Name} from whitelist.";
+        StatusMessage = $"Removed {name} from whitelist.";
     }
-
-    private async Task BanPlayerAsync() => await BanNameAsync(PlayerInputName);
 
     private async Task BanNameAsync(string? rawName)
     {
         if (SelectedServer == null || string.IsNullOrWhiteSpace(rawName)) return;
         var name = rawName.Trim();
         var reason = string.IsNullOrWhiteSpace(BanReason) ? "Banned by an operator." : BanReason.Trim();
-
         if (SelectedServer.IsRunning)
         {
             SelectedServer.ProcessService.SendCommand($"ban {name} {reason}");
             await Task.Delay(400);
-            RefreshPlayerLists();
         }
         else
         {
-            var (uuid, canonical) = await PlayerManagementService.ResolvePlayerUuidAsync(name, PropOnlineMode);
+            var (uuid, canonical) = await PlayerManagementService.ResolvePlayerUuidAsync(name, !PropCracked);
             var list = PlayerManagementService.LoadBannedPlayers(SelectedServer.Profile.ServerDirectory);
             if (!list.Any(b => b.Name.Equals(canonical, StringComparison.OrdinalIgnoreCase)))
             {
                 list.Add(new BannedPlayerEntry { Uuid = uuid, Name = canonical, Reason = reason });
                 PlayerManagementService.SaveBannedPlayers(SelectedServer.Profile.ServerDirectory, list);
             }
-            RefreshPlayerLists();
         }
-
         PlayerInputName = "";
+        RefreshPlayerLists();
         StatusMessage = $"Banned {name}.";
     }
 
-    private void PardonPlayer(BannedPlayerEntry? entry)
+    private void PardonPlayer(string? name)
     {
-        if (SelectedServer == null || entry == null) return;
-        if (SelectedServer.IsRunning)
-            SelectedServer.ProcessService.SendCommand($"pardon {entry.Name}");
+        if (SelectedServer == null || string.IsNullOrWhiteSpace(name)) return;
+        if (SelectedServer.IsRunning) SelectedServer.ProcessService.SendCommand($"pardon {name}");
         var list = PlayerManagementService.LoadBannedPlayers(SelectedServer.Profile.ServerDirectory)
-            .Where(b => !b.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            .Where(b => !b.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
         PlayerManagementService.SaveBannedPlayers(SelectedServer.Profile.ServerDirectory, list);
         RefreshPlayerLists();
-        StatusMessage = $"Unbanned {entry.Name}.";
+        StatusMessage = $"Unbanned {name}.";
+    }
+
+    private void BanIpAddress()
+    {
+        if (SelectedServer == null || string.IsNullOrWhiteSpace(IpBanInput)) return;
+        var ip = IpBanInput.Trim();
+        var reason = string.IsNullOrWhiteSpace(BanReason) ? "Banned by an operator." : BanReason.Trim();
+        if (SelectedServer.IsRunning)
+        {
+            SelectedServer.ProcessService.SendCommand($"ban-ip {ip} {reason}");
+        }
+        else
+        {
+            var list = PlayerManagementService.LoadBannedIps(SelectedServer.Profile.ServerDirectory);
+            if (!list.Any(i => i.Ip.Equals(ip, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(new BannedIpEntry { Ip = ip, Reason = reason });
+                PlayerManagementService.SaveBannedIps(SelectedServer.Profile.ServerDirectory, list);
+            }
+        }
+        IpBanInput = "";
+        RefreshPlayerLists();
+        StatusMessage = $"Banned IP {ip}.";
+    }
+
+    private void PardonIp(BannedIpEntry? entry)
+    {
+        if (SelectedServer == null || entry == null) return;
+        if (SelectedServer.IsRunning) SelectedServer.ProcessService.SendCommand($"pardon-ip {entry.Ip}");
+        var list = PlayerManagementService.LoadBannedIps(SelectedServer.Profile.ServerDirectory)
+            .Where(i => !i.Ip.Equals(entry.Ip, StringComparison.OrdinalIgnoreCase)).ToList();
+        PlayerManagementService.SaveBannedIps(SelectedServer.Profile.ServerDirectory, list);
+        RefreshPlayerLists();
+        StatusMessage = $"Unbanned IP {entry.Ip}.";
     }
 
     private void KickPlayer(string? name)
@@ -1041,27 +1132,20 @@ public class MainViewModel : ObservableObject
         StatusMessage = $"Kicked {name.Trim()}.";
     }
 
-    private void SendBroadcast()
-    {
-        if (SelectedServer == null || !SelectedServer.IsRunning || string.IsNullOrWhiteSpace(BroadcastText)) return;
-        SelectedServer.ProcessService.SendCommand($"say {BroadcastText.Trim()}");
-        BroadcastText = "";
-    }
-
+    // ---- Backups ----
     public void RefreshBackupsAndWorlds()
     {
         if (SelectedServer == null) return;
-
         Worlds.Clear();
-        foreach (var w in BackupService.GetWorldFolders(SelectedServer.Profile.ServerDirectory))
-            Worlds.Add(w);
-
+        foreach (var w in BackupService.GetWorldFolders(SelectedServer.Profile.ServerDirectory)) Worlds.Add(w);
         Backups.Clear();
-        foreach (var b in BackupService.ListBackups(SelectedServer.Profile))
-            Backups.Add(b);
+        foreach (var b in BackupService.ListBackups(SelectedServer.Profile)) Backups.Add(b);
     }
 
-    private async Task CreateBackupForProfileAsync(ServerProfileItemViewModel? vm)
+    private Task CreateManualBackupAsync() =>
+        CreateBackupForProfileAsync(SelectedServer, NewBackupName, isAutomatic: false);
+
+    private async Task CreateBackupForProfileAsync(ServerProfileItemViewModel? vm, string? customName, bool isAutomatic)
     {
         if (vm == null || IsBackingUp) return;
         IsBackingUp = true;
@@ -1071,77 +1155,68 @@ public class MainViewModel : ObservableObject
         {
             if (wasRunning)
             {
-                BackupStatusText = "Flushing world saves...";
+                BackupStatusText = "Saving world before backup...";
                 vm.ProcessService.SendCommand("save-off", echo: false);
                 vm.ProcessService.SendCommand("save-all flush", echo: false);
                 await Task.Delay(1500);
             }
 
             var progress = new Progress<string>(msg => BackupStatusText = msg);
-            var info = await BackupService.CreateBackupAsync(vm.Profile, progress);
-            vm.LastAutoBackupUtc = DateTime.UtcNow;
+            var info = await BackupService.CreateBackupAsync(vm.Profile, customName, isAutomatic, progress);
 
-            if (SelectedServer == vm)
-                RefreshBackupsAndWorlds();
+            if (!isAutomatic) NewBackupName = "";
+            if (SelectedServer == vm) RefreshBackupsAndWorlds();
 
-            StatusMessage = $"Backup created: {info.FileName} ({info.SizeFormatted})";
-            BackupStatusText = $"Saved {info.FileName} ({info.SizeFormatted})";
+            StatusMessage = $"Backup created: {info.DisplayName} ({info.SizeFormatted})";
+            BackupStatusText = $"Saved '{info.DisplayName}' ({info.SizeFormatted})";
         }
         catch (Exception ex)
         {
             BackupStatusText = $"Backup failed: {ex.Message}";
-            MessageBox.Show($"Failed to create backup:\n{ex.Message}", "Backup Error",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Failed to create backup:\n{ex.Message}", "Backup Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
-            if (wasRunning)
-                vm.ProcessService.SendCommand("save-on", echo: false);
+            if (wasRunning) vm.ProcessService.SendCommand("save-on", echo: false);
             IsBackingUp = false;
         }
     }
 
-    private async Task RestoreSelectedBackupAsync()
+    private async Task RestoreBackupAsync(BackupInfo? backup)
     {
-        if (SelectedServer == null || SelectedBackup == null || SelectedServer.IsRunning) return;
-        var res = MessageBox.Show(
-            $"Restore backup '{SelectedBackup.FileName}'?\n\nCurrent world folders contained in this backup will be replaced!",
-            "Restore Backup",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (res != MessageBoxResult.Yes) return;
+        if (SelectedServer == null || backup == null || SelectedServer.IsRunning) return;
+        if (MessageBox.Show($"Restore backup '{backup.DisplayName}'?\nCurrent worlds in this backup will be replaced.",
+                "Restore Backup", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
 
         try
         {
             BackupStatusText = "Restoring backup...";
-            await BackupService.RestoreBackupAsync(SelectedServer.Profile, SelectedBackup);
+            await BackupService.RestoreBackupAsync(SelectedServer.Profile, backup);
             RefreshBackupsAndWorlds();
             LoadSelectedServerIntoUi();
             BackupStatusText = "Restore complete.";
-            StatusMessage = $"Restored backup '{SelectedBackup.FileName}'.";
+            StatusMessage = $"Restored '{backup.DisplayName}'.";
         }
         catch (Exception ex)
         {
             BackupStatusText = $"Restore failed: {ex.Message}";
-            MessageBox.Show($"Failed to restore backup:\n{ex.Message}", "Restore Error",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Failed to restore backup:\n{ex.Message}", "Restore Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
-    private void DeleteSelectedBackup()
+    private void DeleteBackup(BackupInfo? backup)
     {
-        if (SelectedBackup == null) return;
-        var res = MessageBox.Show(
-            $"Delete backup file '{SelectedBackup.FileName}'?",
-            "Delete Backup",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (res != MessageBoxResult.Yes) return;
-        BackupService.DeleteBackup(SelectedBackup);
+        if (backup == null) return;
+        if (MessageBox.Show($"Delete backup '{backup.DisplayName}'?", "Delete Backup",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+        BackupService.DeleteBackup(backup);
         RefreshBackupsAndWorlds();
         StatusMessage = "Backup deleted.";
     }
 
+    // ---- Timers & Shutdown ----
     private void ConsoleFlushTimer_Tick(object? sender, EventArgs e)
     {
         bool selectedUpdated = false;
@@ -1149,21 +1224,15 @@ public class MainViewModel : ObservableObject
 
         foreach (var vm in Servers)
         {
-            if (vm.PendingConsoleLines.IsEmpty)
-                continue;
-
+            if (vm.PendingConsoleLines.IsEmpty) continue;
             int drained = 0;
             while (drained < 250 && vm.PendingConsoleLines.TryDequeue(out var line))
             {
                 vm.ConsoleLines.Add(line);
                 drained++;
             }
-
             while (vm.ConsoleLines.Count > maxLines)
-            {
                 vm.ConsoleLines.RemoveAt(0);
-            }
-
             if (drained > 0 && vm == SelectedServer)
                 selectedUpdated = true;
         }
@@ -1176,27 +1245,14 @@ public class MainViewModel : ObservableObject
     {
         foreach (var vm in Servers)
         {
-            if (vm.ProcessService.IsRunning)
+            if (!vm.ProcessService.IsRunning) continue;
+            var (mem, cpu) = vm.ProcessService.SampleMetrics();
+            vm.MemoryMb = mem;
+            vm.CpuPercent = cpu;
+            if (vm.ProcessService.StartedAt is DateTime started)
             {
-                var (mem, cpu) = vm.ProcessService.SampleMetrics();
-                vm.MemoryMb = mem;
-                vm.CpuPercent = cpu;
-                if (vm.ProcessService.StartedAt is DateTime started)
-                {
-                    var span = DateTime.UtcNow - started;
-                    vm.UptimeText = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
-                }
-
-                // Auto-backup scheduler
-                if (vm.Profile.AutoBackupEnabled && vm.State == ServerState.Online && !IsBackingUp)
-                {
-                    var last = vm.LastAutoBackupUtc ?? vm.ProcessService.StartedAt ?? DateTime.UtcNow;
-                    if ((DateTime.UtcNow - last).TotalMinutes >= vm.Profile.AutoBackupIntervalMinutes)
-                    {
-                        vm.LastAutoBackupUtc = DateTime.UtcNow;
-                        _ = CreateBackupForProfileAsync(vm);
-                    }
-                }
+                var span = DateTime.UtcNow - started;
+                vm.UptimeText = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
             }
         }
     }
@@ -1207,27 +1263,23 @@ public class MainViewModel : ObservableObject
         if (running.Count == 0) return;
 
         var res = MessageBox.Show(
-            $"{running.Count} server(s) are still running.\n\nSend graceful 'stop' to all running servers and close?",
-            "Servers Running",
-            MessageBoxButton.YesNoCancel,
-            MessageBoxImage.Warning);
+            $"{running.Count} server(s) still running. Send graceful 'stop' and exit?",
+            "Servers Running", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
 
-        if (res == MessageBoxResult.Cancel)
-        {
-            e.Cancel = true;
-            return;
-        }
-
+        if (res == MessageBoxResult.Cancel) { e.Cancel = true; return; }
         if (res == MessageBoxResult.Yes)
-        {
-            foreach (var s in running)
-                s.ProcessService.StopGracefully();
-        }
+            foreach (var s in running) s.ProcessService.StopGracefully();
     }
 
-    private static bool GetBool(Dictionary<string, string> dict, string key, bool fallback)
+    private static void OpenDirectory(string path)
     {
-        if (!dict.TryGetValue(key, out var val)) return fallback;
-        return val.Equals("true", StringComparison.OrdinalIgnoreCase);
+        Directory.CreateDirectory(path);
+        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
     }
+
+    private static bool GetBool(Dictionary<string, string> dict, string key, bool fallback) =>
+        dict.TryGetValue(key, out var val) ? val.Equals("true", StringComparison.OrdinalIgnoreCase) : fallback;
+
+    private static int GetInt(Dictionary<string, string> dict, string key, int fallback) =>
+        dict.TryGetValue(key, out var val) && int.TryParse(val, out var n) ? n : fallback;
 }

@@ -29,9 +29,10 @@ public class JavaDetectorService
                 TryAddJavaExe(Path.Combine(dir.Trim(), "java.exe"), foundPaths);
             }
 
-            // 3. Common Windows JDK/JRE locations
+            // 3. Common Windows JDK/JRE locations (including SmeshLauncher managed JDKs)
             string[] searchRoots =
             [
+                JavaInstallerService.ManagedJavaRoot,
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Java"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Eclipse Adoptium"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft"),

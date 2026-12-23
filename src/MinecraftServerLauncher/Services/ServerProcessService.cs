@@ -25,8 +25,9 @@ public class ServerProcessService
     public event Action<ServerState>? StateChanged;
     public event Action? OnlinePlayersChanged;
 
-    private static readonly Regex JoinRegex = new(@"\]:\s+([A-Za-z0-9_]{1,16})\s+joined the game", RegexOptions.Compiled);
-    private static readonly Regex LeaveRegex = new(@"\]:\s+([A-Za-z0-9_]{1,16})\s+left the game", RegexOptions.Compiled);
+    private static readonly Regex JoinRegex = new(@"(?:\]:\s+|\s)([A-Za-z0-9_]{1,16})\s+joined the game", RegexOptions.Compiled);
+    private static readonly Regex LoginRegex = new(@"([A-Za-z0-9_]{1,16})\[/[^\]]+\]\s+logged in with entity id", RegexOptions.Compiled);
+    private static readonly Regex LeaveRegex = new(@"(?:\]:\s+|\s)([A-Za-z0-9_]{1,16})\s+(?:left the game|lost connection:)", RegexOptions.Compiled);
     private static readonly Regex ListRegex = new(@"players online:\s*(.*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DoneRegex = new(@"Done\s*\([0-9.,]+s\)!", RegexOptions.Compiled);
     private static readonly Regex StoppingRegex = new(@"Stopping server", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -250,11 +251,19 @@ public class ServerProcessService
             SetState(ServerState.Stopping);
         }
 
-        // Track online players
+        // Track online players (standard join, Paper entity login, leave, lost connection, /list)
         var joinMatch = JoinRegex.Match(line);
         if (joinMatch.Success)
         {
             lock (OnlinePlayers) OnlinePlayers.Add(joinMatch.Groups[1].Value);
+            OnlinePlayersChanged?.Invoke();
+            return;
+        }
+
+        var loginMatch = LoginRegex.Match(line);
+        if (loginMatch.Success)
+        {
+            lock (OnlinePlayers) OnlinePlayers.Add(loginMatch.Groups[1].Value);
             OnlinePlayersChanged?.Invoke();
             return;
         }
@@ -278,8 +287,9 @@ public class ServerProcessService
                 {
                     foreach (var n in namesPart.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     {
-                        if (Regex.IsMatch(n, @"^[A-Za-z0-9_]{1,16}$"))
-                            OnlinePlayers.Add(n);
+                        var cleanName = n.Contains(':') ? n.Split(':')[^1].Trim() : n;
+                        if (Regex.IsMatch(cleanName, @"^[A-Za-z0-9_]{1,16}$"))
+                            OnlinePlayers.Add(cleanName);
                     }
                 }
             }

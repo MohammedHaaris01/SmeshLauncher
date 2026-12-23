@@ -58,15 +58,30 @@ public class BackupService
 
         try
         {
+            var serverLabel = $"{profile.Name}  •  {profile.Software} {profile.MinecraftVersion}";
             return Directory.EnumerateFiles(backupDir, "*.zip")
                 .Select(f => new FileInfo(f))
                 .OrderByDescending(fi => fi.CreationTimeUtc)
-                .Select(fi => new BackupInfo
+                .Select(fi =>
                 {
-                    FilePath = fi.FullName,
-                    FileName = fi.Name,
-                    SizeBytes = fi.Length,
-                    CreatedAt = fi.CreationTime
+                    bool isAuto = fi.Name.StartsWith("auto_", StringComparison.OrdinalIgnoreCase);
+                    var display = isAuto
+                        ? "Automatic backup"
+                        : Path.GetFileNameWithoutExtension(fi.Name)
+                            .Replace("manual_", "")
+                            .Replace('_', ' ');
+                    if (string.IsNullOrWhiteSpace(display)) display = fi.Name;
+
+                    return new BackupInfo
+                    {
+                        FilePath = fi.FullName,
+                        FileName = fi.Name,
+                        DisplayName = display,
+                        IsAutomatic = isAuto,
+                        ServerLabel = serverLabel,
+                        SizeBytes = fi.Length,
+                        CreatedAt = fi.CreationTime
+                    };
                 })
                 .ToList();
         }
@@ -76,8 +91,18 @@ public class BackupService
         }
     }
 
+    public static bool ShouldAutoBackupOnStop(ServerProfile profile)
+    {
+        if (!profile.AutoBackupOnStop) return false;
+        var lastAuto = ListBackups(profile).FirstOrDefault(b => b.IsAutomatic);
+        if (lastAuto == null) return true;
+        return (DateTime.Now - lastAuto.CreatedAt).TotalHours >= Math.Max(1, profile.AutoBackupMinAgeHours);
+    }
+
     public static async Task<BackupInfo> CreateBackupAsync(
         ServerProfile profile,
+        string? customName = null,
+        bool isAutomatic = false,
         IProgress<string>? progress = null,
         CancellationToken ct = default)
     {
@@ -90,13 +115,16 @@ public class BackupService
             var backupDir = profile.BackupDirectory;
             Directory.CreateDirectory(backupDir);
 
-            var safeName = string.Join("_", profile.Name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-            if (string.IsNullOrWhiteSpace(safeName)) safeName = "server";
+            var prefix = isAutomatic ? "auto_" : "manual_";
+            var labelRaw = !string.IsNullOrWhiteSpace(customName) ? customName.Trim() : (isAutomatic ? "backup" : "Unnamed_backup");
+            var safeLabel = string.Join("_", labelRaw.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Replace(' ', '_');
+            if (string.IsNullOrWhiteSpace(safeLabel)) safeLabel = "backup";
+
             var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
-            var zipName = $"{safeName}_{timestamp}.zip";
+            var zipName = $"{prefix}{safeLabel}_{timestamp}.zip";
             var zipPath = Path.Combine(backupDir, zipName);
 
-            progress?.Report($"Creating backup {zipName}...");
+            progress?.Report($"Creating backup '{labelRaw}'...");
 
             var worlds = GetWorldFolders(serverDir);
             using (var zipStream = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -113,28 +141,29 @@ public class BackupService
                 {
                     var full = Path.Combine(serverDir, cfg);
                     if (File.Exists(full))
-                    {
                         AddFileSafe(archive, full, cfg);
-                    }
                 }
             }
 
-            // Prune old backups if configured
-            if (profile.MaxBackupsToKeep > 0)
+            // Prune oldest automatic backups beyond MaxBackupsToKeep
+            if (isAutomatic && profile.MaxBackupsToKeep > 0)
             {
-                var all = ListBackups(profile);
-                foreach (var old in all.Skip(profile.MaxBackupsToKeep))
+                var autos = ListBackups(profile).Where(b => b.IsAutomatic).ToList();
+                foreach (var old in autos.Skip(profile.MaxBackupsToKeep))
                 {
                     try { File.Delete(old.FilePath); } catch { }
                 }
             }
 
             var fi = new FileInfo(zipPath);
-            progress?.Report($"Backup complete: {zipName}");
+            progress?.Report($"Backup complete: {labelRaw}");
             return new BackupInfo
             {
                 FilePath = fi.FullName,
                 FileName = fi.Name,
+                DisplayName = isAutomatic ? "Automatic backup" : labelRaw,
+                IsAutomatic = isAutomatic,
+                ServerLabel = $"{profile.Name}  •  {profile.Software} {profile.MinecraftVersion}",
                 SizeBytes = fi.Length,
                 CreatedAt = fi.CreationTime
             };
@@ -152,8 +181,6 @@ public class BackupService
             Directory.CreateDirectory(serverDir);
 
             using var archive = ZipFile.OpenRead(backup.FilePath);
-
-            // Identify top-level world folders inside the backup and clear them cleanly first
             var topFolders = archive.Entries
                 .Select(e => e.FullName.Replace('\\', '/').Split('/')[0])
                 .Where(s => !string.IsNullOrEmpty(s) && !s.Contains('.'))
@@ -164,9 +191,7 @@ public class BackupService
             {
                 var target = Path.Combine(serverDir, folder);
                 if (Directory.Exists(target))
-                {
                     Directory.Delete(target, recursive: true);
-                }
             }
 
             ZipFile.ExtractToDirectory(backup.FilePath, serverDir, overwriteFiles: true);
@@ -198,12 +223,12 @@ public class BackupService
         {
             var entry = archive.CreateEntry(entryName, CompressionLevel.Fastest);
             using var entryStream = entry.Open();
-            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             fs.CopyTo(entryStream);
         }
         catch
         {
-            // Skip locked transient files (e.g., active region locks)
+            // skip locked transient files
         }
     }
 

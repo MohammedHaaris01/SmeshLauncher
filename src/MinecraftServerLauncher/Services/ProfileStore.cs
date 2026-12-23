@@ -18,10 +18,35 @@ public class ProfileStore
 
     public ProfileStore()
     {
-        AppDataDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MinecraftServerLauncher");
+        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (string.IsNullOrWhiteSpace(roaming))
+            roaming = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        AppDataDirectory = Path.Combine(roaming, "SmeshLauncher");
         Directory.CreateDirectory(AppDataDirectory);
+
+        TryMigrateFromLegacy(roaming);
+    }
+
+    private void TryMigrateFromLegacy(string roaming)
+    {
+        try
+        {
+            var legacyDir = Path.Combine(roaming, "MinecraftServerLauncher");
+            if (!Directory.Exists(legacyDir)) return;
+
+            var legacyProfiles = Path.Combine(legacyDir, "profiles.json");
+            if (!File.Exists(ProfilesPath) && File.Exists(legacyProfiles))
+                File.Copy(legacyProfiles, ProfilesPath);
+
+            var legacySettings = Path.Combine(legacyDir, "settings.json");
+            if (!File.Exists(SettingsPath) && File.Exists(legacySettings))
+                File.Copy(legacySettings, SettingsPath);
+        }
+        catch
+        {
+            // non-fatal migration attempt
+        }
     }
 
     public List<ServerProfile> LoadProfiles()
@@ -81,10 +106,31 @@ public class ProfileStore
         File.WriteAllText(SettingsPath, json);
     }
 
+    public static string SanitizeFolderName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+        cleaned = cleaned.Replace(' ', '-');
+        return string.IsNullOrWhiteSpace(cleaned) ? "MinecraftServer" : cleaned;
+    }
+
+    public static string GetUniqueServerFolder(string workspaceRoot, string serverName)
+    {
+        var safe = SanitizeFolderName(serverName);
+        var candidate = Path.Combine(workspaceRoot, safe);
+        int i = 2;
+        while (Directory.Exists(candidate) && Directory.EnumerateFileSystemEntries(candidate).Any())
+        {
+            candidate = Path.Combine(workspaceRoot, $"{safe}-{i}");
+            i++;
+        }
+        return candidate;
+    }
+
     private static string GetDefaultServersRoot()
     {
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "MinecraftServers");
+            "SmeshServers");
     }
 }

@@ -1,10 +1,10 @@
-; Inno Setup Script for Minecraft Server Launcher
+; Inno Setup Script for SmeshLauncher
 ; Builds a proper Windows Setup.exe installer with Start Menu & Desktop shortcuts + Uninstaller
 
-#define MyAppName "Minecraft Server Launcher"
-#define MyAppVersion "1.0.0"
+#define MyAppName "SmeshLauncher"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Haaris"
-#define MyAppExeName "MinecraftServerLauncher.exe"
+#define MyAppExeName "SmeshLauncher.exe"
 #define PublishDir "..\publish\win-x64"
 
 [Setup]
@@ -17,7 +17,7 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=Output
-OutputBaseFilename=MinecraftServerLauncher-Setup-v{#MyAppVersion}
+OutputBaseFilename=SmeshLauncher-Setup-v{#MyAppVersion}
 SetupIconFile=..\src\MinecraftServerLauncher\Assets\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max

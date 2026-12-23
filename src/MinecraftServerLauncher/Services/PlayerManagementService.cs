@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using MinecraftServerLauncher.Models;
 
 namespace MinecraftServerLauncher.Services;
@@ -10,6 +13,7 @@ namespace MinecraftServerLauncher.Services;
 public class PlayerManagementService
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(6) };
+    private static readonly ConcurrentDictionary<string, ImageSource?> AvatarCache = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -34,6 +38,43 @@ public class PlayerManagementService
 
     public static void SaveBannedPlayers(string serverDir, List<BannedPlayerEntry> entries) =>
         SaveList(Path.Combine(serverDir, "banned-players.json"), entries);
+
+    public static List<BannedIpEntry> LoadBannedIps(string serverDir) =>
+        LoadList<BannedIpEntry>(Path.Combine(serverDir, "banned-ips.json"));
+
+    public static void SaveBannedIps(string serverDir, List<BannedIpEntry> entries) =>
+        SaveList(Path.Combine(serverDir, "banned-ips.json"), entries);
+
+    public static List<UserCacheEntry> LoadUserCache(string serverDir) =>
+        LoadList<UserCacheEntry>(Path.Combine(serverDir, "usercache.json"));
+
+    public static async Task<ImageSource?> GetPlayerAvatarAsync(string username)
+    {
+        if (string.IsNullOrWhiteSpace(username)) return null;
+        var key = username.Trim();
+        if (AvatarCache.TryGetValue(key, out var cached))
+            return cached;
+
+        try
+        {
+            var url = $"https://mc-heads.net/avatar/{Uri.EscapeDataString(key)}/40";
+            var bytes = await Http.GetByteArrayAsync(url);
+            using var ms = new MemoryStream(bytes);
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = ms;
+            bmp.EndInit();
+            bmp.Freeze();
+            AvatarCache[key] = bmp;
+            return bmp;
+        }
+        catch
+        {
+            AvatarCache[key] = null;
+            return null;
+        }
+    }
 
     public static async Task<(string Uuid, string CanonicalName)> ResolvePlayerUuidAsync(string username, bool onlineMode = true)
     {

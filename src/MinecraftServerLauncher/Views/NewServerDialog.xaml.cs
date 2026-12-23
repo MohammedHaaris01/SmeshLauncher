@@ -20,7 +20,12 @@ public partial class NewServerDialog : Window
     {
         InitializeComponent();
         _defaultRoot = defaultServersRoot;
-        FolderBox.Text = Path.Combine(_defaultRoot, "SurvivalServer");
+        FolderBox.Text = ProfileStore.GetUniqueServerFolder(_defaultRoot, "Survival Server");
+        NameBox.TextChanged += (_, _) =>
+        {
+            if (IsLoaded && !string.IsNullOrWhiteSpace(NameBox.Text))
+                FolderBox.Text = ProfileStore.GetUniqueServerFolder(_defaultRoot, NameBox.Text.Trim());
+        };
         Loaded += async (_, _) => await LoadVersionsForSelectedAsync();
     }
 

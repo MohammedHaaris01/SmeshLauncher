@@ -27,14 +27,56 @@ public partial class MainWindow : Window
 
         _vm.SelectedConsoleAppended += OnSelectedConsoleAppended;
         _vm.PropertyChanged += Vm_PropertyChanged;
+
+        Loaded += MainWindow_Loaded;
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_vm.NeedsOnboarding)
+        {
+            ShowOnboarding();
+        }
+    }
+
+    private void ShowOnboarding()
+    {
+        var wizard = new OnboardingWindow(_vm.Settings.DefaultServersRoot)
+        {
+            Owner = this
+        };
+        wizard.ShowDialog();
+        _vm.CompleteOnboarding(wizard.ChosenWorkspaceRoot, wizard.CreatedProfile);
+    }
+
+    private void OpenWizard_Click(object sender, RoutedEventArgs e) => ShowOnboarding();
+
+    private void NavTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null || sender is not RadioButton rb || rb.Tag is not string section)
+            return;
+        _vm.ActiveSection = section;
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeRestore_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Window_StateChanged(object sender, EventArgs e)
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        MaxRestoreBtn.Content = maximized ? "\uE923" : "\uE922";
+        OuterFrame.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+        OuterFrame.Margin = maximized ? new Thickness(7) : new Thickness(0);
     }
 
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.SelectedServer))
-        {
             QueueScrollToBottom();
-        }
     }
 
     private void OnSelectedConsoleAppended()
@@ -58,7 +100,7 @@ public partial class MainWindow : Window
             }
             catch
             {
-                // Ignore transient layout state while virtualizing console
+                // Ignore transient layout state while virtualizing
             }
         });
     }
@@ -68,11 +110,9 @@ public partial class MainWindow : Window
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T match)
-                return match;
+            if (child is T match) return match;
             var nested = FindVisualChild<T>(child);
-            if (nested != null)
-                return nested;
+            if (nested != null) return nested;
         }
         return null;
     }
@@ -101,14 +141,9 @@ public partial class MainWindow : Window
 
     private void NewServer_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new NewServerDialog(_vm.Settings.DefaultServersRoot)
-        {
-            Owner = this
-        };
+        var dlg = new NewServerDialog(_vm.Settings.DefaultServersRoot) { Owner = this };
         if (dlg.ShowDialog() == true && dlg.CreatedProfile != null)
-        {
             _vm.AddProfile(dlg.CreatedProfile);
-        }
     }
 
     private void ImportJar_Click(object sender, RoutedEventArgs e)
@@ -118,8 +153,7 @@ public partial class MainWindow : Window
             Title = "Import Existing Minecraft Server JAR",
             Filter = "Java Archive (*.jar)|*.jar"
         };
-        if (dlg.ShowDialog() != true)
-            return;
+        if (dlg.ShowDialog() != true) return;
 
         var jarPath = dlg.FileName;
         var dir = Path.GetDirectoryName(jarPath) ?? Environment.CurrentDirectory;
@@ -141,14 +175,5 @@ public partial class MainWindow : Window
         _vm.AddProfile(profile);
     }
 
-    private void RemoveProfileBtn_Click(object sender, RoutedEventArgs e)
-    {
-        if (_vm.DeleteProfileCommand.CanExecute(null))
-            _vm.DeleteProfileCommand.Execute(null);
-    }
-
-    private void Window_Closing(object sender, CancelEventArgs e)
-    {
-        _vm.ShutdownAllCheck(e);
-    }
+    private void Window_Closing(object sender, CancelEventArgs e) => _vm.ShutdownAllCheck(e);
 }

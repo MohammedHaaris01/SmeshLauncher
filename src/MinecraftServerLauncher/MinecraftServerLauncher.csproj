@@ -7,12 +7,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <AssemblyName>MinecraftServerLauncher</AssemblyName>
+    <AssemblyName>SmeshLauncher</AssemblyName>
     <RootNamespace>MinecraftServerLauncher</RootNamespace>
-    <Product>Minecraft Server Launcher</Product>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Product>SmeshLauncher</Product>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <Authors>Haaris</Authors>
     <Description>Lightweight native Windows manager for Minecraft servers.</Description>
   </PropertyGroup>

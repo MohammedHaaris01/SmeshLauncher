@@ -40,8 +40,10 @@ public class ServerProfile
 
     // Backup settings
     public bool AutoBackupEnabled { get; set; } = false;
+    public bool AutoBackupOnStop { get; set; } = true;
+    public int AutoBackupMinAgeHours { get; set; } = 24;
     public int AutoBackupIntervalMinutes { get; set; } = 60;
-    public int MaxBackupsToKeep { get; set; } = 10;
+    public int MaxBackupsToKeep { get; set; } = 5;
     public string CustomBackupDirectory { get; set; } = string.Empty;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

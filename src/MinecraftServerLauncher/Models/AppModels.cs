@@ -20,6 +20,7 @@ public class AppSettings
 {
     public string DefaultServersRoot { get; set; } = string.Empty;
     public string? LastSelectedProfileId { get; set; }
+    public bool OnboardingCompleted { get; set; } = false;
     public int MaxConsoleLines { get; set; } = 3000;
     public bool AutoScrollConsole { get; set; } = true;
     public bool PromptBeforeForceKill { get; set; } = true;
@@ -42,10 +43,20 @@ public enum ConsoleLineLevel
     Success
 }
 
+public class LogDisplayLine
+{
+    public int LineNumber { get; set; }
+    public string Text { get; set; } = string.Empty;
+    public ConsoleLineLevel Level { get; set; } = ConsoleLineLevel.Info;
+}
+
 public class BackupInfo
 {
     public string FilePath { get; set; } = string.Empty;
     public string FileName { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public bool IsAutomatic { get; set; }
+    public string ServerLabel { get; set; } = string.Empty;
     public long SizeBytes { get; set; }
     public DateTime CreatedAt { get; set; }
 

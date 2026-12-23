@@ -16,8 +16,8 @@ public partial class App : Application
     {
         LogCrash(e.Exception);
         MessageBox.Show(
-            $"An unexpected error occurred:\n\n{e.Exception.Message}\n\nDetails were saved to %AppData%\\MinecraftServerLauncher\\crash.log",
-            "Minecraft Server Launcher Error",
+            $"An unexpected error occurred:\n\n{e.Exception.Message}\n\nDetails were saved to %AppData%\\SmeshLauncher\\crash.log",
+            "SmeshLauncher Error",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
         e.Handled = true;
@@ -35,7 +35,7 @@ public partial class App : Application
         {
             var dir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MinecraftServerLauncher");
+                "SmeshLauncher");
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, "crash.log");
             File.AppendAllText(path, $"\n[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]\n{ex}\n");
