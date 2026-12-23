@@ -81,7 +81,9 @@ public class PlayerManagementService
         try
         {
             if (!File.Exists(path)) return [];
-            var json = File.ReadAllText(path);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(fs);
+            var json = reader.ReadToEnd();
             return JsonSerializer.Deserialize<List<T>>(json, JsonOptions) ?? [];
         }
         catch

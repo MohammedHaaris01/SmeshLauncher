@@ -1,6 +1,6 @@
 # Minecraft Server Launcher
 
-A lightweight, native Windows (.NET 8 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers with a proper Windows Setup installer.
+A lightweight, native Windows (.NET 10 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers with a proper Windows Setup installer.
 
 ## Features
 - **Multi-Server Profiles** — manage multiple servers from one clean sidebar; auto-detects an existing server jar on first launch (e.g., `paper-26.3-277.jar`).
@@ -13,17 +13,17 @@ A lightweight, native Windows (.NET 8 WPF) desktop app for creating, configuring
 
 ## Prerequisites
 - **Windows 10/11 (x64)**
-- **.NET 8 Desktop Runtime** (used by the lightweight framework-dependent installer; or build with `-SelfContained` for zero prerequisites)
+- **.NET 10 Desktop Runtime** (used by the lightweight framework-dependent installer; or build with `-SelfContained` for zero prerequisites)
 - **Java** matching your Minecraft server version (for example, `paper-26.3-277.jar` requires **Java 25**).
 
 ## Building the App & Windows Setup Installer
-Requires **.NET 8 SDK** and **Inno Setup 6**.
+Requires **.NET 10 SDK** and **Inno Setup 6**.
 
 ```powershell
-# Lightweight installer (uses installed .NET 8 Desktop Runtime)
+# Lightweight installer (uses installed .NET 10 Desktop Runtime)
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
-# Self-contained installer (works on PCs without .NET 8 installed)
+# Self-contained installer (works on PCs without .NET 10 installed)
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SelfContained
 ```
 

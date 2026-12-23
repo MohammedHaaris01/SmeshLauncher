@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using MinecraftServerLauncher.Models;
 using MinecraftServerLauncher.Services;
@@ -15,6 +16,7 @@ public class ServerProfileItemViewModel : ObservableObject
     public ServerProfile Profile { get; }
     public ServerProcessService ProcessService { get; }
     public ObservableCollection<ConsoleLine> ConsoleLines { get; } = [];
+    public ConcurrentQueue<ConsoleLine> PendingConsoleLines { get; } = new();
     public List<string> CommandHistory { get; } = [];
     public DateTime? LastAutoBackupUtc { get; set; }
 

@@ -32,6 +32,14 @@ banned-ips.json
 banned-players.json
 usercache.json
 server.properties
+.paper/
+bukkit.yml
+spigot.yml
+commands.yml
+permissions.yml
+help.yml
+config/
+plugins/
 
 # OS files
 Thumbs.db

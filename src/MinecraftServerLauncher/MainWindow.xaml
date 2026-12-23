@@ -292,7 +292,7 @@
                                          ItemsSource="{Binding SelectedServer.ConsoleLines}"
                                          Background="Transparent" BorderThickness="0"
                                          VirtualizingPanel.IsVirtualizing="True"
-                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                         VirtualizingPanel.VirtualizationMode="Standard"
                                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">

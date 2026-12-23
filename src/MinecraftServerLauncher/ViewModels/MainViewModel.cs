@@ -14,7 +14,10 @@ public class MainViewModel : ObservableObject
     private readonly ProfileStore _store = new();
     private readonly JavaDetectorService _javaDetector = new();
     private readonly DispatcherTimer _metricsTimer;
+    private readonly DispatcherTimer _consoleFlushTimer;
     private readonly AppSettings _settings;
+
+    public event Action? SelectedConsoleAppended;
 
     private ServerProfileItemViewModel? _selectedServer;
     private string _commandInput = string.Empty;
@@ -296,7 +299,12 @@ public class MainViewModel : ObservableObject
         ForceKillCommand = new RelayCommand(ForceKillSelected, () => SelectedServer?.IsRunning == true);
         SendConsoleCommand = new RelayCommand(SendCurrentCommand, () => SelectedServer?.IsRunning == true);
         QuickCommand = new RelayCommand(p => SendQuick(p as string), p => SelectedServer?.IsRunning == true);
-        ClearConsoleCommand = new RelayCommand(() => SelectedServer?.ConsoleLines.Clear(), () => SelectedServer != null);
+        ClearConsoleCommand = new RelayCommand(() =>
+        {
+            if (SelectedServer == null) return;
+            while (SelectedServer.PendingConsoleLines.TryDequeue(out _)) { }
+            SelectedServer.ConsoleLines.Clear();
+        }, () => SelectedServer != null);
         AcceptEulaCommand = new RelayCommand(AcceptEulaForSelected, () => SelectedServer != null);
         OpenFolderCommand = new RelayCommand(OpenSelectedFolder, () => SelectedServer != null);
         OpenBackupsFolderCommand = new RelayCommand(OpenBackupsFolder, () => SelectedServer != null);
@@ -331,6 +339,10 @@ public class MainViewModel : ObservableObject
         _metricsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _metricsTimer.Tick += MetricsTimer_Tick;
         _metricsTimer.Start();
+
+        _consoleFlushTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
+        _consoleFlushTimer.Tick += ConsoleFlushTimer_Tick;
+        _consoleFlushTimer.Start();
 
         _ = RefreshJavaAsync();
     }
@@ -409,14 +421,7 @@ public class MainViewModel : ObservableObject
 
         vm.ProcessService.OutputReceived += line =>
         {
-            Application.Current?.Dispatcher.BeginInvoke(() =>
-            {
-                vm.ConsoleLines.Add(line);
-                while (vm.ConsoleLines.Count > _settings.MaxConsoleLines)
-                {
-                    vm.ConsoleLines.RemoveAt(0);
-                }
-            });
+            vm.PendingConsoleLines.Enqueue(line);
         };
 
         vm.ProcessService.StateChanged += newState =>
@@ -428,7 +433,7 @@ public class MainViewModel : ObservableObject
 
                 if (newState == ServerState.Crashed && vm.Profile.AutoRestartOnCrash)
                 {
-                    vm.ConsoleLines.Add(new ConsoleLine
+                    vm.PendingConsoleLines.Enqueue(new ConsoleLine
                     {
                         Text = "Auto-restart on crash is enabled. Restarting in 3 seconds...",
                         Level = ConsoleLineLevel.Warn
@@ -1135,6 +1140,36 @@ public class MainViewModel : ObservableObject
         BackupService.DeleteBackup(SelectedBackup);
         RefreshBackupsAndWorlds();
         StatusMessage = "Backup deleted.";
+    }
+
+    private void ConsoleFlushTimer_Tick(object? sender, EventArgs e)
+    {
+        bool selectedUpdated = false;
+        int maxLines = Math.Max(200, _settings.MaxConsoleLines);
+
+        foreach (var vm in Servers)
+        {
+            if (vm.PendingConsoleLines.IsEmpty)
+                continue;
+
+            int drained = 0;
+            while (drained < 250 && vm.PendingConsoleLines.TryDequeue(out var line))
+            {
+                vm.ConsoleLines.Add(line);
+                drained++;
+            }
+
+            while (vm.ConsoleLines.Count > maxLines)
+            {
+                vm.ConsoleLines.RemoveAt(0);
+            }
+
+            if (drained > 0 && vm == SelectedServer)
+                selectedUpdated = true;
+        }
+
+        if (selectedUpdated)
+            SelectedConsoleAppended?.Invoke();
     }
 
     private void MetricsTimer_Tick(object? sender, EventArgs e)

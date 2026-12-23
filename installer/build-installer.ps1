@@ -20,7 +20,7 @@ if (Test-Path $PublishDir) {
     Remove-Item $PublishDir -Recurse -Force
 }
 
-# 3. Publish .NET 8 WPF app
+# 3. Publish .NET 10 WPF app
 $scFlag = if ($SelfContained) { "true" } else { "false" }
 Write-Host "Publishing WPF app (self-contained=$scFlag)..." -ForegroundColor Cyan
 dotnet publish $ProjPath `

@@ -1,8 +1,10 @@
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using MinecraftServerLauncher.Models;
 using MinecraftServerLauncher.Services;
@@ -14,7 +16,8 @@ namespace MinecraftServerLauncher;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
-    private INotifyCollectionChanged? _currentConsoleCollection;
+    private ScrollViewer? _consoleScrollViewer;
+    private bool _scrollQueued;
 
     public MainWindow()
     {
@@ -22,37 +25,56 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         DataContext = _vm;
 
+        _vm.SelectedConsoleAppended += OnSelectedConsoleAppended;
         _vm.PropertyChanged += Vm_PropertyChanged;
-        HookConsoleCollection(_vm.SelectedServer);
     }
 
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.SelectedServer))
         {
-            HookConsoleCollection(_vm.SelectedServer);
+            QueueScrollToBottom();
         }
     }
 
-    private void HookConsoleCollection(ServerProfileItemViewModel? server)
+    private void OnSelectedConsoleAppended()
     {
-        if (_currentConsoleCollection != null)
-            _currentConsoleCollection.CollectionChanged -= ConsoleLines_CollectionChanged;
-
-        _currentConsoleCollection = server?.ConsoleLines;
-        if (_currentConsoleCollection != null)
-            _currentConsoleCollection.CollectionChanged += ConsoleLines_CollectionChanged;
+        if (_vm.AutoScrollConsole)
+            QueueScrollToBottom();
     }
 
-    private void ConsoleLines_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void QueueScrollToBottom()
     {
-        if (!_vm.AutoScrollConsole || e.Action != NotifyCollectionChangedAction.Add)
-            return;
+        if (_scrollQueued) return;
+        _scrollQueued = true;
 
-        if (ConsoleListBox.Items.Count > 0)
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
-            ConsoleListBox.ScrollIntoView(ConsoleListBox.Items[^1]);
+            _scrollQueued = false;
+            try
+            {
+                _consoleScrollViewer ??= FindVisualChild<ScrollViewer>(ConsoleListBox);
+                _consoleScrollViewer?.ScrollToEnd();
+            }
+            catch
+            {
+                // Ignore transient layout state while virtualizing console
+            }
+        });
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+                return match;
+            var nested = FindVisualChild<T>(child);
+            if (nested != null)
+                return nested;
         }
+        return null;
     }
 
     private void CommandInputBox_PreviewKeyDown(object sender, KeyEventArgs e)

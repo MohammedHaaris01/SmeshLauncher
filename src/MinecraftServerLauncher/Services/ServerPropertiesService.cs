@@ -10,24 +10,39 @@ public class ServerPropertiesService
     public static string GetEulaPath(string serverDir) =>
         Path.Combine(serverDir, "eula.txt");
 
+    private static string[] ReadAllLinesShared(string path)
+    {
+        if (!File.Exists(path)) return [];
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(fs);
+            var lines = new List<string>();
+            string? line;
+            while ((line = reader.ReadLine()) != null)
+                lines.Add(line);
+            return lines.ToArray();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     public static bool IsEulaAccepted(string serverDir)
     {
         var path = GetEulaPath(serverDir);
         if (!File.Exists(path)) return false;
 
-        try
+        foreach (var line in ReadAllLinesShared(path))
         {
-            foreach (var line in File.ReadAllLines(path))
+            var trimmed = line.Trim();
+            if (trimmed.StartsWith("eula=", StringComparison.OrdinalIgnoreCase))
             {
-                var trimmed = line.Trim();
-                if (trimmed.StartsWith("eula=", StringComparison.OrdinalIgnoreCase))
-                {
-                    return trimmed["eula=".Length..].Trim()
-                        .Equals("true", StringComparison.OrdinalIgnoreCase);
-                }
+                return trimmed["eula=".Length..].Trim()
+                    .Equals("true", StringComparison.OrdinalIgnoreCase);
             }
         }
-        catch { }
 
         return false;
     }
@@ -47,10 +62,8 @@ public class ServerPropertiesService
     {
         var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var path = GetPropertiesPath(serverDir);
-        if (!File.Exists(path))
-            return dict;
 
-        foreach (var rawLine in File.ReadAllLines(path))
+        foreach (var rawLine in ReadAllLinesShared(path))
         {
             var line = rawLine.Trim();
             if (string.IsNullOrEmpty(line) || line.StartsWith('#') || line.StartsWith('!'))
@@ -70,7 +83,17 @@ public class ServerPropertiesService
     public static string LoadRaw(string serverDir)
     {
         var path = GetPropertiesPath(serverDir);
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        if (!File.Exists(path)) return string.Empty;
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(fs);
+            return reader.ReadToEnd();
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 
     public static void SaveRaw(string serverDir, string content)
@@ -89,7 +112,7 @@ public class ServerPropertiesService
 
         if (File.Exists(path))
         {
-            foreach (var rawLine in File.ReadAllLines(path))
+            foreach (var rawLine in ReadAllLinesShared(path))
             {
                 var trimmed = rawLine.Trim();
                 if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#') || trimmed.StartsWith('!'))
