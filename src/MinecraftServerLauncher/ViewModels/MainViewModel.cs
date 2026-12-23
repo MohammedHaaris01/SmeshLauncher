@@ -87,7 +87,7 @@ public class MainViewModel : ObservableObject
 
     // Players tab backing fields
     private string _playerInputName = "";
-    private string _banReason = "Banned by an operator.";
+    private string _banReason = "";
     private string _ipBanInput = "";
     private string _playerListView = "All"; // All | Whitelist | Ops | Banned | BannedIps
     private PlayerCardItem? _selectedPlayerCard;

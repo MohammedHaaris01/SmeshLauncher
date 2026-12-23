@@ -33,10 +33,33 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Brand Logo + Server Switcher -->
+                <!-- Brand Logo (Crisp Vector Server Cube + Pixel Art Font) + Server Switcher -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Image Source="Assets/logo-title.png" Height="22" Margin="0,0,16,0"
-                           RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+                    <!-- Razor-sharp vector grass-block server rack icon -->
+                    <Canvas Width="22" Height="22" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <!-- Top emerald grass face -->
+                        <Polygon Points="11,1 21,6.5 11,12 1,6.5" Fill="#22C55E" />
+                        <!-- Left dark earth rack face -->
+                        <Polygon Points="1,6.5 11,12 11,21 1,15.5" Fill="#5B3F2E" />
+                        <!-- Right earth rack face -->
+                        <Polygon Points="21,6.5 11,12 11,21 21,15.5" Fill="#462F22" />
+                        <!-- Grass overhang lip -->
+                        <Polygon Points="1,6.5 11,12 11,14 1,8.5" Fill="#16A34A" />
+                        <Polygon Points="21,6.5 11,12 11,14 21,8.5" Fill="#15803D" />
+                        <!-- Server slot lines + tiny green LEDs -->
+                        <Line X1="13" Y1="14.2" X2="19" Y2="11" Stroke="#2A1D15" StrokeThickness="1.2" />
+                        <Line X1="13" Y1="17.2" X2="19" Y2="14" Stroke="#2A1D15" StrokeThickness="1.2" />
+                        <Rectangle Canvas.Left="17.5" Canvas.Top="11.5" Width="1.6" Height="1.6" Fill="#4ADE80" />
+                        <Rectangle Canvas.Left="17.5" Canvas.Top="14.5" Width="1.6" Height="1.6" Fill="#4ADE80" />
+                    </Canvas>
+
+                    <!-- Crisp native pixel-art font wordmark (100% sharp at every DPI!) -->
+                    <TextBlock FontFamily="pack://application:,,,/Assets/Fonts/#Silkscreen"
+                               FontSize="12.5" FontWeight="Bold"
+                               VerticalAlignment="Center" Margin="0,1,16,0"
+                               TextOptions.TextFormattingMode="Display">
+                        <Run Text="Smesh" Foreground="{DynamicResource TextPrimary}" /><Run Text="Launcher" Foreground="#A855F7" />
+                    </TextBlock>
 
                     <ComboBox Width="200" Padding="8,3" FontSize="12"
                               ItemsSource="{Binding Servers}"
@@ -114,7 +137,12 @@
             <!-- ==================== EMPTY STATE (NO SERVERS) ==================== -->
             <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding HasSelectedServer, Converter={StaticResource InverseBoolToVis}}">
-                <Image Source="Assets/logo.png" Width="360" Margin="0,0,0,16" Stretch="Uniform" />
+                <Image Source="Assets/app-icon.png" Width="76" Height="76" Margin="0,0,0,14"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock FontFamily="pack://application:,,,/Assets/Fonts/#Silkscreen"
+                           FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,8">
+                    <Run Text="Smesh" Foreground="{DynamicResource TextPrimary}" /><Run Text="Launcher" Foreground="#A855F7" />
+                </TextBlock>
                 <TextBlock Text="Create a new Paper, Vanilla, or Fabric server, or import an existing .jar file."
                            Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,22" HorizontalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -730,8 +758,10 @@
                                     <ColumnDefinition Width="8" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding PlayerInputName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minecraft username" />
-                                <TextBox Grid.Column="2" Text="{Binding BanReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Reason (for bans)" />
+                                <TextBox Grid.Column="0" Text="{Binding PlayerInputName, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="Enter username..." ToolTip="Minecraft username" />
+                                <TextBox Grid.Column="2" Text="{Binding BanReason, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="Ban reason (optional)..." ToolTip="Reason (for bans)" />
                                 <StackPanel Grid.Column="4" Orientation="Horizontal">
                                     <Button Content="Op" Style="{StaticResource BlueButton}" Command="{Binding AddOpCommand}" Margin="0,0,6,0" />
                                     <Button Content="Whitelist +" Style="{StaticResource PrimaryButton}" Command="{Binding AddWhitelistCommand}" Margin="0,0,6,0" />
@@ -985,7 +1015,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox Grid.Column="0" Text="{Binding NewBackupName, UpdateSourceTrigger=PropertyChanged}"
-                                                 ToolTip="Optional backup name" />
+                                                 Tag="Backup name (optional)..." ToolTip="Optional backup name" />
                                         <Button Grid.Column="2" Content="Create Backup" Style="{StaticResource PrimaryButton}"
                                                 Command="{Binding CreateBackupCommand}" />
                                         <Button Grid.Column="4" Content="Open Folder" Command="{Binding OpenBackupsFolderCommand}" />
@@ -1269,7 +1299,7 @@
                     <TextBlock Text="{Binding StatusMessage}" FontSize="11.5"
                                Foreground="{DynamicResource TextSecondary}"
                                HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" Margin="0,0,220,0" />
-                    <TextBlock Text="SmeshLauncher v1.3.1  •  Plugins coming next"
+                    <TextBlock Text="SmeshLauncher v1.3.2  •  Plugins coming next"
                                FontSize="11" Foreground="{DynamicResource TextMuted}"
                                HorizontalAlignment="Right" />
                 </Grid>
