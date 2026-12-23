@@ -57,16 +57,6 @@ Switch instantaneously from the **palette icon** in the title bar — no restart
 
 ---
 
-## ⚡ Performance Highlights
-
-- **ReadyToRun Native Compilation** — Faster cold startup even as a self-contained installer.
-- **Low-Power Tray Mode** — Slows metrics polling to 5 s and console flush to 500 ms when minimized or hidden in the system tray.
-- **Batched Virtualized Console** — Lock-free `ConcurrentQueue` drained on a 100 ms timer and capped at 1,500 lines to keep memory flat across long sessions.
-- **Async World Sizing & Cached Avatars** — World folder sizes scan in the background (`Task.Run`) and player heads cache locally for 7 days.
-- **Smart JVM Defaults** — `AlwaysPreTouch` enabled only when `-Xms = -Xmx`, plus automatic Java 21–23 vs 24+ **Generational ZGC** flag selection.
-
----
-
 ## 📥 Download & Install
 
 1. Head to the [Releases](https://github.com/MohammedHaaris01/SmeshLauncher/releases) page.
