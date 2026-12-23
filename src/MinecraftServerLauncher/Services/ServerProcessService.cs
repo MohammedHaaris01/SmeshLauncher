@@ -12,6 +12,7 @@ public class ServerProcessService
     private bool _stopRequested;
     private TimeSpan _lastCpuTime = TimeSpan.Zero;
     private DateTime _lastCpuSample = DateTime.UtcNow;
+    private DateTime _lastSilentTpsPoll = DateTime.MinValue;
     private readonly object _lock = new();
 
     public string ProfileId { get; }
@@ -24,11 +25,13 @@ public class ServerProcessService
     public event Action<ConsoleLine>? OutputReceived;
     public event Action<ServerState>? StateChanged;
     public event Action? OnlinePlayersChanged;
+    public event Action<double, double, double>? TpsUpdated;
 
     private static readonly Regex JoinRegex = new(@"(?:\]:\s+|\s)([A-Za-z0-9_]{1,16})\s+joined the game", RegexOptions.Compiled);
     private static readonly Regex LoginRegex = new(@"([A-Za-z0-9_]{1,16})\[/[^\]]+\]\s+logged in with entity id", RegexOptions.Compiled);
     private static readonly Regex LeaveRegex = new(@"(?:\]:\s+|\s)([A-Za-z0-9_]{1,16})\s+(?:left the game|lost connection:)", RegexOptions.Compiled);
     private static readonly Regex ListRegex = new(@"players online:\s*(.*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex TpsRegex = new(@"TPS from last 1m,\s*5m,\s*15m:\s*\*?([0-9.]+),\s*\*?([0-9.]+),\s*\*?([0-9.]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DoneRegex = new(@"Done\s*\([0-9.,]+s\)!", RegexOptions.Compiled);
     private static readonly Regex StoppingRegex = new(@"Stopping server", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex AnsiRegex = new(@"\x1B\[[0-?]*[ -/]*[@-~]", RegexOptions.Compiled);
@@ -230,9 +233,29 @@ public class ServerProcessService
         }
     }
 
+    public void RequestSilentTps()
+    {
+        if (State != ServerState.Online) return;
+        _lastSilentTpsPoll = DateTime.UtcNow;
+        SendCommand("tps", echo: false);
+    }
+
     private void HandleLine(string rawLine, bool isErrorStream)
     {
         var line = AnsiRegex.Replace(rawLine, string.Empty);
+
+        // Parse Paper/Spigot TPS response and hide silent background polls from console
+        var tpsMatch = TpsRegex.Match(line);
+        if (tpsMatch.Success &&
+            double.TryParse(tpsMatch.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out var t1) &&
+            double.TryParse(tpsMatch.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture, out var t5) &&
+            double.TryParse(tpsMatch.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture, out var t15))
+        {
+            TpsUpdated?.Invoke(t1, t5, t15);
+            if ((DateTime.UtcNow - _lastSilentTpsPoll).TotalSeconds < 4)
+                return;
+        }
+
         var level = DetectLevel(line, isErrorStream);
 
         OutputReceived?.Invoke(new ConsoleLine

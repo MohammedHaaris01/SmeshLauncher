@@ -151,6 +151,39 @@ public partial class MainWindow : Window
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
+    private void ThemeButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = ThemeBtn,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+
+        foreach (var theme in _vm.AvailableThemes)
+        {
+            bool active = theme.Id.Equals(_vm.SelectedThemeId, StringComparison.OrdinalIgnoreCase);
+            var swatch = new System.Windows.Shapes.Ellipse
+            {
+                Width = 12,
+                Height = 12,
+                Fill = theme.SwatchBrush,
+                Stroke = active ? Brushes.White : Brushes.Transparent,
+                StrokeThickness = 1.5
+            };
+
+            var item = new MenuItem
+            {
+                Header = active ? $"{theme.DisplayName}  ✓" : theme.DisplayName,
+                Icon = swatch
+            };
+            var themeId = theme.Id;
+            item.Click += (_, _) => _vm.SelectedThemeId = themeId;
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
+
     private void MaximizeRestore_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 

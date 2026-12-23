@@ -19,6 +19,7 @@ public class MainViewModel : ObservableObject
     private readonly DispatcherTimer _consoleFlushTimer;
     private readonly AppSettings _settings;
     private bool _isLowPowerMode;
+    private int _metricsTickCount;
 
     public event Action? SelectedConsoleAppended;
 
@@ -558,6 +559,15 @@ public class MainViewModel : ObservableObject
                 {
                     StatusMessage = $"'{vm.Name}' is now Online!";
                     vm.ProcessService.SendCommand("list", echo: false);
+                    if (vm.Profile.Software != ServerSoftware.Vanilla)
+                    {
+                        vm.TpsDetails = "Waiting...";
+                        _ = Task.Delay(3000).ContinueWith(_ =>
+                        {
+                            if (vm.State == ServerState.Online && vm.Profile.Software != ServerSoftware.Vanilla)
+                                vm.ProcessService.RequestSilentTps();
+                        });
+                    }
                     if (SelectedServer == vm) RefreshPlayerLists();
                 }
                 else if (newState == ServerState.Offline)
@@ -565,6 +575,7 @@ public class MainViewModel : ObservableObject
                     vm.UptimeText = "00:00:00";
                     vm.MemoryMb = 0;
                     vm.CpuPercent = 0;
+                    vm.ClearTps();
                     StatusMessage = $"'{vm.Name}' stopped.";
 
                     if (prev is ServerState.Stopping or ServerState.Online && BackupService.ShouldAutoBackupOnStop(vm.Profile))
@@ -587,6 +598,11 @@ public class MainViewModel : ObservableObject
                 vm.OnlinePlayerCount = count;
                 if (SelectedServer == vm) RefreshPlayerLists();
             });
+        };
+
+        vm.ProcessService.TpsUpdated += (t1, t5, t15) =>
+        {
+            Application.Current?.Dispatcher.BeginInvoke(() => vm.SetTps(t1, t5, t15));
         };
 
         Servers.Add(vm);
@@ -1513,6 +1529,9 @@ public class MainViewModel : ObservableObject
 
     private void MetricsTimer_Tick(object? sender, EventArgs e)
     {
+        _metricsTickCount++;
+        bool shouldPollTps = !_isLowPowerMode && (_metricsTickCount % 15 == 0);
+
         foreach (var vm in Servers)
         {
             if (!vm.ProcessService.IsRunning) continue;
@@ -1523,6 +1542,11 @@ public class MainViewModel : ObservableObject
             {
                 var span = DateTime.UtcNow - started;
                 vm.UptimeText = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
+            }
+
+            if (shouldPollTps && vm.State == ServerState.Online && vm.Profile.Software != ServerSoftware.Vanilla)
+            {
+                vm.ProcessService.RequestSilentTps();
             }
         }
     }

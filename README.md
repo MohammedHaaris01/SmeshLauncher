@@ -6,8 +6,9 @@
   A lightweight, native Windows (.NET 10 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers — packaged as a standalone Windows Setup installer with zero prerequisites.
 </p>
 
-## Highlights (v1.3.0)
-- **Custom Themed Title Bar & Topbar Navigation** — taskbar-safe maximized borderless chrome, server switcher dropdown, and clean horizontal tabs: `Overview · Console · Logs · Options · Players · Backups · Software & Java`.
+## Highlights (v1.3.1)
+- **Custom Themed Title Bar & Topbar Navigation** — transparent wordmark logo in the title bar, taskbar-safe maximized borderless chrome, server switcher dropdown, palette theme button, and clean horizontal tabs: `Overview · Console · Logs · Options · Players · Backups · Software & Java`.
+- **Live TPS Tile on Overview** — silent background TPS polling (`1m · 5m · 15m`) color-coded green/amber/red without spamming your console.
 - **5 Live-Switching Themes** — switch instantaneously from the title bar between **Emerald Dark**, **Everforest**, **Nord**, **Dracula**, and **Catppuccin Mocha**.
 - **3-Step First-Run Setup Wizard** — checks Java (with 1-click **Install Java 25** via Eclipse Adoptium), lets you choose one **Servers Workspace Folder**, downloads/imports your first server, and configures EULA + quick options.
 - **Minimal Live Console** — distraction-free color-coded console, batched 100 ms updates, always-on auto-scroll, and `Up`/`Down` command history.

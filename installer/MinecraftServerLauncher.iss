@@ -2,7 +2,7 @@
 ; Builds a self-contained Windows Setup.exe installer with Start Menu & Desktop shortcut checkboxes + Uninstaller
 
 #define MyAppName "SmeshLauncher"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.3.1"
 #define MyAppPublisher "Haaris"
 #define MyAppExeName "SmeshLauncher.exe"
 #define PublishDir "..\publish\win-x64"

@@ -11,9 +11,9 @@
     <AssemblyName>SmeshLauncher</AssemblyName>
     <RootNamespace>MinecraftServerLauncher</RootNamespace>
     <Product>SmeshLauncher</Product>
-    <Version>1.3.0</Version>
-    <AssemblyVersion>1.3.0.0</AssemblyVersion>
-    <FileVersion>1.3.0.0</FileVersion>
+    <Version>1.3.1</Version>
+    <AssemblyVersion>1.3.1.0</AssemblyVersion>
+    <FileVersion>1.3.1.0</FileVersion>
     <Authors>Haaris</Authors>
     <Description>Lightweight native Windows manager for Minecraft servers.</Description>
   </PropertyGroup>
@@ -27,6 +27,7 @@
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\app-icon.png" />
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\logo-title.png" />
   </ItemGroup>
 
 </Project>

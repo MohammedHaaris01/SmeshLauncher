@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using MinecraftServerLauncher.Models;
 using MinecraftServerLauncher.Services;
 
@@ -7,10 +8,24 @@ namespace MinecraftServerLauncher.ViewModels;
 
 public class ServerProfileItemViewModel : ObservableObject
 {
+    private static readonly SolidColorBrush TpsGoodBrush = Freeze(34, 197, 94);
+    private static readonly SolidColorBrush TpsWarnBrush = Freeze(245, 158, 11);
+    private static readonly SolidColorBrush TpsBadBrush = Freeze(239, 68, 68);
+    private static readonly SolidColorBrush TpsMutedBrush = Freeze(148, 163, 184);
+
+    private static SolidColorBrush Freeze(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     private ServerState _state = ServerState.Offline;
     private int _onlinePlayerCount;
     private double _memoryMb;
     private double _cpuPercent;
+    private double? _tps1m;
+    private string _tpsDetails = "Offline";
     private string _uptimeText = "00:00:00";
 
     public ServerProfile Profile { get; }
@@ -98,6 +113,45 @@ public class ServerProfileItemViewModel : ObservableObject
     {
         get => _uptimeText;
         set => SetProperty(ref _uptimeText, value);
+    }
+
+    public double? Tps1m
+    {
+        get => _tps1m;
+        set
+        {
+            if (SetProperty(ref _tps1m, value))
+            {
+                OnPropertyChanged(nameof(TpsText));
+                OnPropertyChanged(nameof(TpsBrush));
+            }
+        }
+    }
+
+    public string TpsDetails
+    {
+        get => _tpsDetails;
+        set => SetProperty(ref _tpsDetails, value);
+    }
+
+    public string TpsText => Tps1m.HasValue ? $"{Tps1m.Value:0.0}" : "—";
+
+    public Brush TpsBrush => !Tps1m.HasValue
+        ? TpsMutedBrush
+        : Tps1m.Value >= 19.0 ? TpsGoodBrush
+        : Tps1m.Value >= 15.0 ? TpsWarnBrush
+        : TpsBadBrush;
+
+    public void SetTps(double t1, double t5, double t15)
+    {
+        Tps1m = Math.Clamp(t1, 0, 20.0);
+        TpsDetails = $"1m: {t1:0.0}  ·  5m: {t5:0.0}  ·  15m: {t15:0.0}";
+    }
+
+    public void ClearTps()
+    {
+        Tps1m = null;
+        TpsDetails = IsRunning ? "Waiting..." : "Offline";
     }
 
     public ServerProfileItemViewModel(ServerProfile profile)
