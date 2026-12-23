@@ -41,8 +41,10 @@ public partial class MainWindow : Window
     private void RestoreFromTray()
     {
         _tray.Hide();
+        ShowInTaskbar = true;
         Show();
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
         Activate();
         _vm.SetLowPowerMode(false);
     }
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
         _vm.StopAllServersGracefully();
         _tray.Dispose();
         Close();
+        Application.Current.Shutdown();
     }
 
     // Properly constrain maximized borderless window to the monitor work area (never covers taskbar!)
@@ -303,12 +306,20 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_vm.HasAnyRunningServer && _vm.MinimizeToTrayWhenRunning)
+        if (_vm.MinimizeToTrayWhenRunning)
         {
             e.Cancel = true;
-            Hide();
-            _vm.SetLowPowerMode(true);
-            _tray.Show($"SmeshLauncher — {_vm.SelectedServer?.Name ?? "Server running"}", showBalloon: true);
+            var tooltip = _vm.HasAnyRunningServer
+                ? $"SmeshLauncher — {_vm.SelectedServer?.Name ?? "Server"} running"
+                : "SmeshLauncher";
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                Hide();
+                ShowInTaskbar = false;
+                _vm.SetLowPowerMode(true);
+                _tray.Show(tooltip, showBalloon: true);
+            });
             return;
         }
 
