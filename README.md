@@ -1,31 +1,34 @@
-# SmeshLauncher
+<p align="center">
+  <img src="src/MinecraftServerLauncher/Assets/logo.png" alt="SmeshLauncher" width="440" />
+</p>
 
-A lightweight, native Windows (.NET 10 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers — packaged with a real Windows Setup installer.
+<p align="center">
+  A lightweight, native Windows (.NET 10 WPF) desktop app for creating, configuring, launching, and managing multiple Minecraft servers — packaged as a standalone Windows Setup installer with zero prerequisites.
+</p>
 
-## Features
-- **Themed Title Bar & Topbar Navigation** — custom dark window chrome, compact server switcher dropdown, and clean horizontal tabs: `Overview · Console · Logs · Options · Players · Backups · Software & Java`.
-- **3-Step First-Run Setup Wizard** — checks Java (with 1-click **Install Java 25** via Eclipse Adoptium), lets you pick one **Servers Workspace Folder** where every server gets its own unique subfolder, downloads/imports your first server, and configures EULA + quick options.
-- **Overview** — big Start / Stop / Restart / Kill controls, Copy IP button, live Uptime / Memory / CPU / Players Online stats, and Java/EULA banners.
-- **Minimal Live Console** — distraction-free color-coded console with `Up`/`Down` command history, batched 60 ms rendering, and safe auto-scroll.
+## Highlights (v1.3.0)
+- **Custom Themed Title Bar & Topbar Navigation** — taskbar-safe maximized borderless chrome, server switcher dropdown, and clean horizontal tabs: `Overview · Console · Logs · Options · Players · Backups · Software & Java`.
+- **5 Live-Switching Themes** — switch instantaneously from the title bar between **Emerald Dark**, **Everforest**, **Nord**, **Dracula**, and **Catppuccin Mocha**.
+- **3-Step First-Run Setup Wizard** — checks Java (with 1-click **Install Java 25** via Eclipse Adoptium), lets you choose one **Servers Workspace Folder**, downloads/imports your first server, and configures EULA + quick options.
+- **Minimal Live Console** — distraction-free color-coded console, batched 100 ms updates, always-on auto-scroll, and `Up`/`Down` command history.
 - **Logs Viewer** — line-numbered viewer for `logs/latest.log` and archived `.log.gz` files with search filter and copy button.
-- **Card-Based Options Editor** — Aternos-inspired `server.properties` tiles with green/red toggle switches, `+ / -` numeric steppers, friendly labels (like **Cracked** = `online-mode=false`), and a Raw editor mode.
-- **Players Manager** — reads `usercache.json`, live stdout joins/logins/leaves, `ops.json`, `whitelist.json`, `banned-players.json`, and `banned-ips.json` — with Minecraft head avatars and quick Op / WL / Kick / Ban / Unban controls.
-- **Backups & Worlds** — named manual backups, automatic backup on server stop (if older than X hours, keeping last N), restore, delete, and detected world sizes.
-- **Software & Java Manager** — workspace folder setting, Java auto-detect + 1-click Eclipse Temurin Java 25 installer, RAM presets, Aikar's GC flags, auto-restart on crash, and live command preview.
-- *Plugins Manager — planned for a future update.*
+- **Options (`server.properties`)** — clean card tiles with bold toggle switches, `+ / -` steppers, **Cracked** label, **Server Icon (`server-icon.png`)** auto-resizer (64×64 PNG), **1-click Low-Lag Defaults**, and raw editor mode.
+- **Players Manager** — total joined history (`usercache.json`), online/offline player cards with disk-cached Minecraft head avatars, **auto-whitelist on join** (enabled by default), plus Whitelist / OPs / Banned Players / Banned IPs views.
+- **Backups & Worlds** — named manual backups, automatic backup on stop (if older than X hours, keeping last N), restore/delete, and async world-size scanning.
+- **Software & Java Manager** — **1-click Update / Upgrade Server JAR** (Paper Fill v3 / Vanilla / Fabric), **GC Preset** (`Aikar` / `ZGC` / `None`), **Install Java 25**, RAM presets, **Minimize to System Tray**, and live command preview.
 
-## Building the Installer
+## Download & Install
+Download `SmeshLauncher-Setup-v1.3.0.exe` from the [GitHub Releases](https://github.com/MohammedHaaris01/SmeshLauncher/releases) page — the installer is **self-contained** (no `.NET` installation required) with Start Menu & optional Desktop shortcuts and a clean uninstaller.
+
+## Building from Source
 Requires **.NET 10 SDK** and **Inno Setup 6**.
 
 ```powershell
-# Lightweight installer (uses installed .NET 10 Desktop Runtime)
-powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
-
-# Self-contained installer (works on PCs without .NET 10 installed)
+# Self-contained ReadyToRun installer (recommended for distribution)
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SelfContained
+
+# Tiny framework-dependent installer (requires .NET 10 Desktop Runtime)
+powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ```
 
-Output: `installer\Output\SmeshLauncher-Setup-v1.1.0.exe`.
-
-App data (`profiles.json`, `settings.json`, `crash.log`) is stored in `%AppData%\SmeshLauncher\` (automatically migrates existing data from `%AppData%\MinecraftServerLauncher\`).
-Managed Java runtimes downloaded inside the app are stored in `%LocalAppData%\SmeshLauncher\java\`.
+App data is stored in `%AppData%\SmeshLauncher\`. Managed Java runtimes and avatar cache are stored in `%LocalAppData%\SmeshLauncher\`.

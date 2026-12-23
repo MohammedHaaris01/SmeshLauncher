@@ -20,9 +20,11 @@ public class AppSettings
 {
     public string DefaultServersRoot { get; set; } = string.Empty;
     public string? LastSelectedProfileId { get; set; }
+    public string SelectedTheme { get; set; } = "EmeraldDark";
     public bool OnboardingCompleted { get; set; } = false;
     public bool AutoWhitelistJoinedPlayers { get; set; } = true;
-    public int MaxConsoleLines { get; set; } = 3000;
+    public bool MinimizeToTrayWhenRunning { get; set; } = true;
+    public int MaxConsoleLines { get; set; } = 1500;
     public bool PromptBeforeForceKill { get; set; } = true;
 }
 

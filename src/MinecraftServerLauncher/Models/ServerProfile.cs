@@ -19,6 +19,13 @@ public enum ServerState
     Crashed
 }
 
+public enum GcPreset
+{
+    Aikar,
+    Zgc,
+    None
+}
+
 public class ServerProfile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -34,6 +41,7 @@ public class ServerProfile
     public int MinMemoryMb { get; set; } = 2048;
     public int MaxMemoryMb { get; set; } = 4096;
     public bool UseAikarFlags { get; set; } = true;
+    public GcPreset GcPreset { get; set; } = GcPreset.Aikar;
     public bool NoGui { get; set; } = true;
     public bool AutoRestartOnCrash { get; set; } = false;
     public string ExtraJvmArgs { get; set; } = string.Empty;

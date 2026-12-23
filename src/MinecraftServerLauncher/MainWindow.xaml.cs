@@ -18,8 +18,10 @@ namespace MinecraftServerLauncher;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
+    private readonly TrayIconService _tray;
     private ScrollViewer? _consoleScrollViewer;
     private bool _scrollQueued;
+    private bool _forceExit;
 
     public MainWindow()
     {
@@ -27,11 +29,30 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         DataContext = _vm;
 
+        _tray = new TrayIconService(RestoreFromTray, StopAllAndExit);
+
         _vm.SelectedConsoleAppended += OnSelectedConsoleAppended;
         _vm.PropertyChanged += Vm_PropertyChanged;
 
         SourceInitialized += MainWindow_SourceInitialized;
         Loaded += MainWindow_Loaded;
+    }
+
+    private void RestoreFromTray()
+    {
+        _tray.Hide();
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+        _vm.SetLowPowerMode(false);
+    }
+
+    private void StopAllAndExit()
+    {
+        _forceExit = true;
+        _vm.StopAllServersGracefully();
+        _tray.Dispose();
+        Close();
     }
 
     // Properly constrain maximized borderless window to the monitor work area (never covers taskbar!)
@@ -140,6 +161,7 @@ public partial class MainWindow : Window
         bool maximized = WindowState == WindowState.Maximized;
         MaxRestoreBtn.Content = maximized ? "\uE923" : "\uE922";
         OuterFrame.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+        _vm.SetLowPowerMode(WindowState == WindowState.Minimized);
     }
 
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -240,5 +262,25 @@ public partial class MainWindow : Window
         _vm.AddProfile(profile);
     }
 
-    private void Window_Closing(object sender, CancelEventArgs e) => _vm.ShutdownAllCheck(e);
+    private void Window_Closing(object sender, CancelEventArgs e)
+    {
+        if (_forceExit)
+        {
+            _tray.Dispose();
+            return;
+        }
+
+        if (_vm.HasAnyRunningServer && _vm.MinimizeToTrayWhenRunning)
+        {
+            e.Cancel = true;
+            Hide();
+            _vm.SetLowPowerMode(true);
+            _tray.Show($"SmeshLauncher — {_vm.SelectedServer?.Name ?? "Server running"}", showBalloon: true);
+            return;
+        }
+
+        _vm.ShutdownAllCheck(e);
+        if (!e.Cancel)
+            _tray.Dispose();
+    }
 }

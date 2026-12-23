@@ -8,12 +8,12 @@
         ResizeMode="NoResize"
         WindowStyle="None"
         AllowsTransparency="False"
-        Background="{StaticResource BgBase}">
+        Background="{DynamicResource BgBase}">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="38" CornerRadius="0" GlassFrameThickness="0" ResizeBorderThickness="0" />
     </WindowChrome.WindowChrome>
 
-    <Border BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1">
+    <Border BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="38" />
@@ -23,25 +23,25 @@
             </Grid.RowDefinitions>
 
             <!-- Custom Themed Title Bar -->
-            <Grid Grid.Row="0" Background="{StaticResource BgTopBar}">
+            <Grid Grid.Row="0" Background="{DynamicResource BgTopBar}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
                     <Image Source="../Assets/app.ico" Width="18" Height="18" Margin="0,0,8,0" />
                     <TextBlock Text="SmeshLauncher — Setup Wizard" FontSize="12.5" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextSecondary}" />
+                               Foreground="{DynamicResource TextSecondary}" />
                 </StackPanel>
                 <Button HorizontalAlignment="Right" Style="{StaticResource CaptionCloseButton}"
                         Content="&#xE8BB;" Click="Close_Click" WindowChrome.IsHitTestVisibleInChrome="True" />
             </Grid>
 
             <!-- Stepper Progress Header -->
-            <Border Grid.Row="1" Background="{StaticResource BgTopBar}"
-                    BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,0,0,1"
+            <Border Grid.Row="1" Background="{DynamicResource BgTopBar}"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,0,0,1"
                     Padding="28,14">
                 <UniformGrid Columns="3">
                     <StackPanel x:Name="Step1Indicator" Orientation="Horizontal">
                         <Border x:Name="Step1Badge" Width="24" Height="24" CornerRadius="12"
-                                Background="{StaticResource AccentGreen}" Margin="0,0,8,0">
-                            <TextBlock Text="1" FontWeight="Bold" FontSize="12" Foreground="#062110"
+                                Background="{DynamicResource AccentGreen}" Margin="0,0,8,0">
+                            <TextBlock Text="1" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource AccentFg}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="Step1Label" Text="System &amp; Folder" VerticalAlignment="Center"
@@ -52,22 +52,22 @@
                         <Border x:Name="Step2Badge" Width="24" Height="24" CornerRadius="12"
                                 Background="#252C3B" Margin="0,0,8,0">
                             <TextBlock x:Name="Step2Num" Text="2" FontWeight="Bold" FontSize="12"
-                                       Foreground="{StaticResource TextMuted}"
+                                       Foreground="{DynamicResource TextMuted}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="Step2Label" Text="First Server" VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextMuted}" FontWeight="SemiBold" />
+                                   Foreground="{DynamicResource TextMuted}" FontWeight="SemiBold" />
                     </StackPanel>
 
                     <StackPanel x:Name="Step3Indicator" Orientation="Horizontal" HorizontalAlignment="Right">
                         <Border x:Name="Step3Badge" Width="24" Height="24" CornerRadius="12"
                                 Background="#252C3B" Margin="0,0,8,0">
                             <TextBlock x:Name="Step3Num" Text="3" FontWeight="Bold" FontSize="12"
-                                       Foreground="{StaticResource TextMuted}"
+                                       Foreground="{DynamicResource TextMuted}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="Step3Label" Text="Quick Options" VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextMuted}" FontWeight="SemiBold" />
+                                   Foreground="{DynamicResource TextMuted}" FontWeight="SemiBold" />
                     </StackPanel>
                 </UniformGrid>
             </Border>
@@ -79,7 +79,7 @@
                 <StackPanel x:Name="Step1Panel" Visibility="Visible">
                     <TextBlock Text="Welcome to SmeshLauncher" FontSize="22" FontWeight="Bold" />
                     <TextBlock Text="Let's check Java and pick one clean folder where all your servers will live."
-                               Foreground="{StaticResource TextSecondary}" Margin="0,4,0,18" />
+                               Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,18" />
 
                     <!-- Java 25 Check Card -->
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
@@ -92,7 +92,7 @@
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Java Runtime Check" FontSize="14" FontWeight="Bold" />
                                     <TextBlock x:Name="JavaStatusText" Text="Scanning installed Java runtimes..."
-                                               Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,3,0,0"
+                                               Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,3,0,0"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -104,10 +104,10 @@
                             </Grid>
                             <StackPanel x:Name="JavaProgressPanel" Visibility="Collapsed" Margin="0,10,0,0">
                                 <ProgressBar x:Name="JavaProgressBar" Height="7" Minimum="0" Maximum="100"
-                                             Background="{StaticResource BgInput}" Foreground="{StaticResource AccentGreen}"
+                                             Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentGreen}"
                                              BorderThickness="0" />
                                 <TextBlock x:Name="JavaProgressLabel" FontSize="11.5"
-                                           Foreground="{StaticResource TextSecondary}" Margin="0,5,0,0" />
+                                           Foreground="{DynamicResource TextSecondary}" Margin="0,5,0,0" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -117,7 +117,7 @@
                         <StackPanel>
                             <TextBlock Text="Servers Workspace Folder" FontSize="14" FontWeight="Bold" />
                             <TextBlock Text="Every server you create gets its own unique subfolder inside this folder (jar, config, worlds, logs, and backups stay tidy)."
-                                       Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,3,0,10"
+                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,3,0,10"
                                        TextWrapping="Wrap" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -128,7 +128,7 @@
                                 <TextBox x:Name="WorkspaceFolderBox" Grid.Column="0" />
                                 <Button Grid.Column="2" Content="Browse..." Click="BrowseWorkspace_Click" />
                             </Grid>
-                            <TextBlock x:Name="FolderPreviewText" FontSize="11" Foreground="{StaticResource TextMuted}"
+                            <TextBlock x:Name="FolderPreviewText" FontSize="11" Foreground="{DynamicResource TextMuted}"
                                        Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
@@ -138,7 +138,7 @@
                 <StackPanel x:Name="Step2Panel" Visibility="Collapsed">
                     <TextBlock Text="Set Up Your First Server" FontSize="22" FontWeight="Bold" />
                     <TextBlock Text="Download a fresh official server jar or import one you already have."
-                               Foreground="{StaticResource TextSecondary}" Margin="0,4,0,16" />
+                               Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,16" />
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                         <RadioButton x:Name="ModeDownloadRadio" Content="Download New Server" IsChecked="True"
@@ -157,11 +157,11 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Server Name" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                    <TextBlock Text="Server Name" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                     <TextBox x:Name="NewServerNameBox" Text="Survival Server" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Max RAM (MB)" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                    <TextBlock Text="Max RAM (MB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                     <TextBox x:Name="NewServerRamBox" Text="4096" />
                                 </StackPanel>
                             </Grid>
@@ -172,7 +172,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Software" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                    <TextBlock Text="Software" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                     <ComboBox x:Name="SoftwareBox" SelectionChanged="SoftwareBox_SelectionChanged">
                                         <ComboBoxItem Content="Paper (Recommended)" Tag="Paper" IsSelected="True" />
                                         <ComboBoxItem Content="Vanilla (Official)" Tag="Vanilla" />
@@ -180,7 +180,7 @@
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Version" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                    <TextBlock Text="Version" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                     <ComboBox x:Name="VersionBox" />
                                 </StackPanel>
                             </Grid>
@@ -190,7 +190,7 @@
                     <!-- Import Mode -->
                     <Border x:Name="ImportModeCard" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                         <StackPanel>
-                            <TextBlock Text="Select Existing Server JAR" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                            <TextBlock Text="Select Existing Server JAR" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -200,7 +200,7 @@
                                 <TextBox x:Name="ImportJarBox" Grid.Column="0" IsReadOnly="True" />
                                 <Button Grid.Column="2" Content="Browse JAR..." Click="BrowseImportJar_Click" />
                             </Grid>
-                            <TextBlock Text="Server Name" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                            <TextBlock Text="Server Name" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                             <TextBox x:Name="ImportNameBox" Margin="0,0,0,10" />
                             <CheckBox x:Name="CopyIntoWorkspaceCheck" Content="Copy jar cleanly into its own folder inside my workspace"
                                       IsChecked="True" />
@@ -209,10 +209,10 @@
 
                     <StackPanel x:Name="DownloadProgressPanel" Visibility="Collapsed" Margin="0,12,0,0">
                         <ProgressBar x:Name="DownloadBar" Height="8" Minimum="0" Maximum="100"
-                                     Background="{StaticResource BgInput}" Foreground="{StaticResource AccentGreen}"
+                                     Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentGreen}"
                                      BorderThickness="0" />
                         <TextBlock x:Name="DownloadStatusText" FontSize="11.5"
-                                   Foreground="{StaticResource TextSecondary}" Margin="0,5,0,0" />
+                                   Foreground="{DynamicResource TextSecondary}" Margin="0,5,0,0" />
                     </StackPanel>
                 </StackPanel>
 
@@ -220,14 +220,14 @@
                 <StackPanel x:Name="Step3Panel" Visibility="Collapsed">
                     <TextBlock Text="Quick Server Options" FontSize="22" FontWeight="Bold" />
                     <TextBlock Text="You can change any of these later in the Options tab."
-                               Foreground="{StaticResource TextSecondary}" Margin="0,4,0,16" />
+                               Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,16" />
 
                     <Border Style="{StaticResource OptionTileStyle}" Margin="0,0,0,10">
                         <Grid>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Accept Minecraft EULA" FontWeight="SemiBold" FontSize="14" />
                                 <TextBlock Text="Required to start any Minecraft server (aka.ms/MinecraftEULA)"
-                                           FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                           FontSize="11" Foreground="{DynamicResource TextMuted}" />
                             </StackPanel>
                             <CheckBox x:Name="EulaToggle" Style="{StaticResource ToggleSwitch}"
                                       IsChecked="True" HorizontalAlignment="Right" />
@@ -239,7 +239,7 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Cracked (Offline Mode)" FontWeight="SemiBold" FontSize="14" />
                                 <TextBlock Text="online-mode=false — allow non-premium launchers"
-                                           FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                           FontSize="11" Foreground="{DynamicResource TextMuted}" />
                             </StackPanel>
                             <CheckBox x:Name="CrackedToggle" Style="{StaticResource ToggleSwitch}"
                                       IsChecked="False" HorizontalAlignment="Right" />
@@ -279,12 +279,12 @@
             </Grid>
 
             <!-- Footer Navigation -->
-            <Border Grid.Row="3" Background="{StaticResource BgTopBar}"
-                    BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,1,0,0"
+            <Border Grid.Row="3" Background="{DynamicResource BgTopBar}"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,1,0,0"
                     Padding="28,14">
                 <DockPanel>
                     <Button x:Name="SkipBtn" Content="Skip Setup" Click="Skip_Click"
-                            Background="Transparent" Foreground="{StaticResource TextMuted}"
+                            Background="Transparent" Foreground="{DynamicResource TextMuted}"
                             BorderThickness="0" DockPanel.Dock="Left" />
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="BackBtn" Content="← Back" Click="Back_Click"

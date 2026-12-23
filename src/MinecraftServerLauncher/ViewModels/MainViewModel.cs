@@ -14,9 +14,11 @@ public class MainViewModel : ObservableObject
     private readonly ProfileStore _store = new();
     private readonly JavaDetectorService _javaDetector = new();
     private readonly JavaInstallerService _javaInstaller = new();
+    private readonly ServerJarDownloadService _jarDownloader = new();
     private readonly DispatcherTimer _metricsTimer;
     private readonly DispatcherTimer _consoleFlushTimer;
     private readonly AppSettings _settings;
+    private bool _isLowPowerMode;
 
     public event Action? SelectedConsoleAppended;
 
@@ -44,12 +46,18 @@ public class MainViewModel : ObservableObject
     private bool _cfgNoGui = true;
     private bool _cfgAutoRestart;
     private string _cfgExtraJvmArgs = "";
+    private GcPreset _cfgGcPreset = GcPreset.Aikar;
     private bool _cfgAutoBackupOnStop = true;
     private int _cfgAutoBackupMinAgeHours = 24;
     private int _cfgMaxBackupsToKeep = 5;
     private bool _isInstallingJava;
     private double _javaInstallProgress;
     private string _javaInstallStatus = "";
+    private string? _selectedUpdateVersion;
+    private bool _isUpdatingJar;
+    private double _updateJarProgress;
+    private string _updateJarStatus = "";
+    private System.Windows.Media.ImageSource? _serverIconPreview;
 
     // server.properties backing fields
     private string _propMotd = "A Minecraft Server";
@@ -100,7 +108,10 @@ public class MainViewModel : ObservableObject
     public ObservableCollection<BannedIpEntry> BannedIps { get; } = [];
     public ObservableCollection<BackupInfo> Backups { get; } = [];
     public ObservableCollection<WorldFolderInfo> Worlds { get; } = [];
+    public ObservableCollection<string> AvailableUpdateVersions { get; } = [];
 
+    public IReadOnlyList<AppTheme> AvailableThemes => ThemeService.Themes;
+    public GcPreset[] GcPresetOptions { get; } = [GcPreset.Aikar, GcPreset.Zgc, GcPreset.None];
     public string[] GamemodeOptions { get; } = ["survival", "creative", "adventure", "spectator"];
     public string[] DifficultyOptions { get; } = ["peaceful", "easy", "normal", "hard"];
 
@@ -160,6 +171,29 @@ public class MainViewModel : ObservableObject
             if (value) RefreshPlayerLists();
         }
     }
+    public bool MinimizeToTrayWhenRunning
+    {
+        get => _settings.MinimizeToTrayWhenRunning;
+        set
+        {
+            if (_settings.MinimizeToTrayWhenRunning == value) return;
+            _settings.MinimizeToTrayWhenRunning = value;
+            _store.SaveSettings(_settings);
+            OnPropertyChanged();
+        }
+    }
+    public string SelectedThemeId
+    {
+        get => _settings.SelectedTheme;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || _settings.SelectedTheme == value) return;
+            _settings.SelectedTheme = value;
+            _store.SaveSettings(_settings);
+            ThemeService.ApplyTheme(value);
+            OnPropertyChanged();
+        }
+    }
     public bool IsEditingServerName { get => _isEditingServerName; set => SetProperty(ref _isEditingServerName, value); }
     public string RenameInput { get => _renameInput; set => SetProperty(ref _renameInput, value); }
     public string StatusMessage { get => _statusMessage; set => SetProperty(ref _statusMessage, value); }
@@ -199,6 +233,7 @@ public class MainViewModel : ObservableObject
     public int CfgMinMemoryMb { get => _cfgMinMemoryMb; set { if (SetProperty(ref _cfgMinMemoryMb, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
     public int CfgMaxMemoryMb { get => _cfgMaxMemoryMb; set { if (SetProperty(ref _cfgMaxMemoryMb, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
     public bool CfgUseAikarFlags { get => _cfgUseAikarFlags; set { if (SetProperty(ref _cfgUseAikarFlags, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
+    public GcPreset CfgGcPreset { get => _cfgGcPreset; set { if (SetProperty(ref _cfgGcPreset, value)) { _cfgUseAikarFlags = value == GcPreset.Aikar; OnPropertyChanged(nameof(LaunchCommandPreview)); } } }
     public bool CfgNoGui { get => _cfgNoGui; set { if (SetProperty(ref _cfgNoGui, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
     public bool CfgAutoRestart { get => _cfgAutoRestart; set => SetProperty(ref _cfgAutoRestart, value); }
     public string CfgExtraJvmArgs { get => _cfgExtraJvmArgs; set { if (SetProperty(ref _cfgExtraJvmArgs, value)) OnPropertyChanged(nameof(LaunchCommandPreview)); } }
@@ -208,6 +243,11 @@ public class MainViewModel : ObservableObject
     public bool IsInstallingJava { get => _isInstallingJava; set => SetProperty(ref _isInstallingJava, value); }
     public double JavaInstallProgress { get => _javaInstallProgress; set => SetProperty(ref _javaInstallProgress, value); }
     public string JavaInstallStatus { get => _javaInstallStatus; set => SetProperty(ref _javaInstallStatus, value); }
+    public string? SelectedUpdateVersion { get => _selectedUpdateVersion; set => SetProperty(ref _selectedUpdateVersion, value); }
+    public bool IsUpdatingJar { get => _isUpdatingJar; set => SetProperty(ref _isUpdatingJar, value); }
+    public double UpdateJarProgress { get => _updateJarProgress; set => SetProperty(ref _updateJarProgress, value); }
+    public string UpdateJarStatus { get => _updateJarStatus; set => SetProperty(ref _updateJarStatus, value); }
+    public System.Windows.Media.ImageSource? ServerIconPreview { get => _serverIconPreview; set => SetProperty(ref _serverIconPreview, value); }
 
     public string JavaWarningText
     {
@@ -234,13 +274,15 @@ public class MainViewModel : ObservableObject
             {
                 MinMemoryMb = Math.Max(512, CfgMinMemoryMb),
                 MaxMemoryMb = Math.Max(CfgMinMemoryMb, CfgMaxMemoryMb),
-                UseAikarFlags = CfgUseAikarFlags,
+                UseAikarFlags = CfgGcPreset == GcPreset.Aikar,
+                GcPreset = CfgGcPreset,
                 NoGui = CfgNoGui,
                 ExtraJvmArgs = CfgExtraJvmArgs,
                 JarFileName = string.IsNullOrWhiteSpace(CfgJarFileName) ? SelectedServer.Profile.JarFileName : CfgJarFileName
             };
-            var javaExe = ResolveJavaForProfile(SelectedServer.Profile, CfgSelectedJavaPath)?.ExecutablePath ?? "java";
-            return $"\"{javaExe}\" {AikarFlagsPreset.BuildLaunchArguments(temp)}";
+            var javaInfo = ResolveJavaForProfile(SelectedServer.Profile, CfgSelectedJavaPath);
+            var javaExe = javaInfo?.ExecutablePath ?? "java";
+            return $"\"{javaExe}\" {AikarFlagsPreset.BuildLaunchArguments(temp, javaInfo?.MajorVersion ?? 25)}";
         }
     }
 
@@ -324,6 +366,11 @@ public class MainViewModel : ObservableObject
     public RelayCommand BrowseWorkspaceCommand { get; }
     public AsyncRelayCommand RefreshJavaCommand { get; }
     public AsyncRelayCommand InstallJavaCommand { get; }
+    public AsyncRelayCommand LoadUpdateVersionsCommand { get; }
+    public AsyncRelayCommand UpdateServerJarCommand { get; }
+    public RelayCommand PickServerIconCommand { get; }
+    public RelayCommand RemoveServerIconCommand { get; }
+    public RelayCommand ApplyLowLagDefaultsCommand { get; }
     public RelayCommand SetRamPresetCommand { get; }
     public RelayCommand StepPropertyCommand { get; }
 
@@ -400,6 +447,11 @@ public class MainViewModel : ObservableObject
         BrowseWorkspaceCommand = new RelayCommand(BrowseWorkspaceRoot);
         RefreshJavaCommand = new AsyncRelayCommand(RefreshJavaAsync);
         InstallJavaCommand = new AsyncRelayCommand(p => InstallJavaAsync(p is string s && int.TryParse(s, out var v) ? v : SelectedServer?.Profile.RequiredJavaVersion ?? 25), _ => !IsInstallingJava);
+        LoadUpdateVersionsCommand = new AsyncRelayCommand(LoadUpdateVersionsAsync, () => SelectedServer != null && SelectedServer.Profile.Software != ServerSoftware.Custom);
+        UpdateServerJarCommand = new AsyncRelayCommand(UpdateServerJarAsync, () => SelectedServer != null && SelectedServer.CanStart && !string.IsNullOrWhiteSpace(SelectedUpdateVersion) && !IsUpdatingJar);
+        PickServerIconCommand = new RelayCommand(PickServerIcon, () => SelectedServer != null);
+        RemoveServerIconCommand = new RelayCommand(RemoveServerIcon, () => SelectedServer != null);
+        ApplyLowLagDefaultsCommand = new RelayCommand(ApplyLowLagDefaults, () => SelectedServer != null);
         SetRamPresetCommand = new RelayCommand(ApplyRamPreset);
         StepPropertyCommand = new RelayCommand(StepProperty);
 
@@ -433,7 +485,7 @@ public class MainViewModel : ObservableObject
         _metricsTimer.Tick += MetricsTimer_Tick;
         _metricsTimer.Start();
 
-        _consoleFlushTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
+        _consoleFlushTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
         _consoleFlushTimer.Tick += ConsoleFlushTimer_Tick;
         _consoleFlushTimer.Start();
 
@@ -623,12 +675,16 @@ public class MainViewModel : ObservableObject
         CfgMinMemoryMb = p.MinMemoryMb;
         CfgMaxMemoryMb = p.MaxMemoryMb;
         CfgUseAikarFlags = p.UseAikarFlags;
+        CfgGcPreset = p.GcPreset;
         CfgNoGui = p.NoGui;
         CfgAutoRestart = p.AutoRestartOnCrash;
         CfgExtraJvmArgs = p.ExtraJvmArgs;
         CfgAutoBackupOnStop = p.AutoBackupOnStop;
         CfgAutoBackupMinAgeHours = p.AutoBackupMinAgeHours;
         CfgMaxBackupsToKeep = p.MaxBackupsToKeep;
+        ServerIconPreview = ServerIconService.LoadPreview(p.ServerDirectory);
+        AvailableUpdateVersions.Clear();
+        SelectedUpdateVersion = null;
 
         IsEulaAccepted = ServerPropertiesService.IsEulaAccepted(p.ServerDirectory);
 
@@ -671,7 +727,8 @@ public class MainViewModel : ObservableObject
         p.JavaPath = CfgSelectedJavaPath;
         p.MinMemoryMb = Math.Max(512, CfgMinMemoryMb);
         p.MaxMemoryMb = Math.Max(p.MinMemoryMb, CfgMaxMemoryMb);
-        p.UseAikarFlags = CfgUseAikarFlags;
+        p.GcPreset = CfgGcPreset;
+        p.UseAikarFlags = CfgGcPreset == GcPreset.Aikar;
         p.NoGui = CfgNoGui;
         p.AutoRestartOnCrash = CfgAutoRestart;
         p.ExtraJvmArgs = CfgExtraJvmArgs;
@@ -1200,14 +1257,159 @@ public class MainViewModel : ObservableObject
         StatusMessage = $"Kicked {name.Trim()}.";
     }
 
+    // ---- Server Icon, Low-Lag Preset, Jar Updater ----
+    private void PickServerIcon()
+    {
+        if (SelectedServer == null) return;
+        var dlg = new OpenFileDialog
+        {
+            Title = "Choose Server Icon (auto-resized to 64×64 PNG)",
+            Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            ServerIconService.SaveResizedIcon(dlg.FileName, SelectedServer.Profile.ServerDirectory);
+            ServerIconPreview = ServerIconService.LoadPreview(SelectedServer.Profile.ServerDirectory);
+            StatusMessage = "Updated server-icon.png (64×64). Restart server to apply.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not set server icon:\n{ex.Message}", "Server Icon Error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void RemoveServerIcon()
+    {
+        if (SelectedServer == null) return;
+        ServerIconService.RemoveIcon(SelectedServer.Profile.ServerDirectory);
+        ServerIconPreview = null;
+        StatusMessage = "Removed server-icon.png.";
+    }
+
+    private void ApplyLowLagDefaults()
+    {
+        if (SelectedServer == null) return;
+        PropViewDistance = 10;
+        PropSimDistance = 6;
+        ServerPropertiesService.Save(SelectedServer.Profile.ServerDirectory, new Dictionary<string, string>
+        {
+            ["view-distance"] = "10",
+            ["simulation-distance"] = "6",
+            ["network-compression-threshold"] = "256",
+            ["entity-broadcast-range-percentage"] = "85",
+            ["sync-chunk-writes"] = "false"
+        });
+        RawPropertiesText = ServerPropertiesService.LoadRaw(SelectedServer.Profile.ServerDirectory);
+        StatusMessage = "Applied low-lag defaults (view 10, sim 6, compression 256, entity range 85%).";
+    }
+
+    private async Task LoadUpdateVersionsAsync()
+    {
+        if (SelectedServer == null) return;
+        var sw = SelectedServer.Profile.Software;
+        if (sw == ServerSoftware.Custom) return;
+
+        UpdateJarStatus = $"Checking {sw} versions...";
+        try
+        {
+            var versions = await _jarDownloader.GetVersionsAsync(sw);
+            AvailableUpdateVersions.Clear();
+            foreach (var v in versions) AvailableUpdateVersions.Add(v);
+            SelectedUpdateVersion = versions.FirstOrDefault();
+            UpdateJarStatus = versions.Count > 0 ? $"Found {versions.Count} {sw} version(s)." : "No versions found.";
+        }
+        catch (Exception ex)
+        {
+            UpdateJarStatus = $"Failed: {ex.Message}";
+        }
+    }
+
+    private async Task UpdateServerJarAsync()
+    {
+        var vm = SelectedServer;
+        if (vm == null || string.IsNullOrWhiteSpace(SelectedUpdateVersion) || vm.IsRunning) return;
+        var sw = vm.Profile.Software;
+        var targetVer = SelectedUpdateVersion;
+
+        if (MessageBox.Show($"Update '{vm.Name}' to {sw} {targetVer}?\n\nWorlds and configs will NOT be touched.",
+                "Update Server JAR", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        IsUpdatingJar = true;
+        UpdateJarProgress = 0;
+        try
+        {
+            var progress = new Progress<DownloadProgress>(p =>
+            {
+                UpdateJarProgress = p.Percent;
+                UpdateJarStatus = p.StatusText;
+            });
+
+            var oldJar = vm.Profile.JarFullPath;
+            var newJarPath = await _jarDownloader.DownloadServerJarAsync(sw, targetVer, vm.Profile.ServerDirectory, progress);
+            var meta = JavaDetectorService.InspectServerJar(newJarPath);
+
+            vm.Profile.JarFileName = Path.GetFileName(newJarPath);
+            vm.Profile.MinecraftVersion = meta.MinecraftVersion != "Unknown" ? meta.MinecraftVersion : targetVer;
+            vm.Profile.RequiredJavaVersion = meta.RequiredJavaVersion;
+            CfgJarFileName = vm.Profile.JarFileName;
+
+            if (File.Exists(oldJar) && !oldJar.Equals(newJarPath, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(oldJar); } catch { }
+            }
+
+            vm.NotifyMetadataChanged();
+            PersistProfiles();
+            OnPropertyChanged(nameof(JavaWarningText));
+            OnPropertyChanged(nameof(HasJavaWarning));
+            OnPropertyChanged(nameof(LaunchCommandPreview));
+            UpdateJarStatus = $"Updated to {sw} {vm.Profile.MinecraftVersion}!";
+            StatusMessage = $"Updated '{vm.Name}' to {sw} {vm.Profile.MinecraftVersion}.";
+        }
+        catch (Exception ex)
+        {
+            UpdateJarStatus = $"Update failed: {ex.Message}";
+            MessageBox.Show($"Failed to update server JAR:\n{ex.Message}", "Update Error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsUpdatingJar = false;
+        }
+    }
+
+    public void SetLowPowerMode(bool lowPower)
+    {
+        if (_isLowPowerMode == lowPower) return;
+        _isLowPowerMode = lowPower;
+        _metricsTimer.Interval = lowPower ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(1);
+        _consoleFlushTimer.Interval = lowPower ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromMilliseconds(100);
+    }
+
     // ---- Backups ----
     public void RefreshBackupsAndWorlds()
     {
         if (SelectedServer == null) return;
-        Worlds.Clear();
-        foreach (var w in BackupService.GetWorldFolders(SelectedServer.Profile.ServerDirectory)) Worlds.Add(w);
+        var profile = SelectedServer.Profile;
+        var serverDir = profile.ServerDirectory;
+
+        // Load backups quickly and calculate world sizes asynchronously (no UI freeze on huge worlds!)
         Backups.Clear();
-        foreach (var b in BackupService.ListBackups(SelectedServer.Profile)) Backups.Add(b);
+        foreach (var b in BackupService.ListBackups(profile)) Backups.Add(b);
+
+        _ = Task.Run(() =>
+        {
+            var worlds = BackupService.GetWorldFolders(serverDir);
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                if (SelectedServer?.Profile.Id != profile.Id) return;
+                Worlds.Clear();
+                foreach (var w in worlds) Worlds.Add(w);
+            });
+        });
     }
 
     private Task CreateManualBackupAsync() =>
@@ -1305,7 +1507,7 @@ public class MainViewModel : ObservableObject
                 selectedUpdated = true;
         }
 
-        if (selectedUpdated)
+        if (selectedUpdated && ActiveSection == "Console" && !_isLowPowerMode)
             SelectedConsoleAppended?.Invoke();
     }
 
@@ -1323,6 +1525,14 @@ public class MainViewModel : ObservableObject
                 vm.UptimeText = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
             }
         }
+    }
+
+    public bool HasAnyRunningServer => Servers.Any(s => s.ProcessService.IsRunning);
+
+    public void StopAllServersGracefully()
+    {
+        foreach (var s in Servers.Where(x => x.ProcessService.IsRunning))
+            s.ProcessService.StopGracefully();
     }
 
     public void ShutdownAllCheck(System.ComponentModel.CancelEventArgs e)

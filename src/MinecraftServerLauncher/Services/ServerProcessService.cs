@@ -62,7 +62,8 @@ public class ServerProcessService
             OnlinePlayers.Clear();
             OnlinePlayersChanged?.Invoke();
 
-            var args = AikarFlagsPreset.BuildLaunchArguments(profile);
+            var javaInfo = new JavaDetectorService().InspectJavaExecutable(javaExecutable);
+            var args = AikarFlagsPreset.BuildLaunchArguments(profile, javaInfo?.MajorVersion ?? 25);
             var psi = new ProcessStartInfo
             {
                 FileName = javaExecutable,

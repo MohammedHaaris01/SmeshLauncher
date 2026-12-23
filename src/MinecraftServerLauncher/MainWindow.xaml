@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="False"
-        Background="{StaticResource BgBase}"
+        Background="{DynamicResource BgBase}"
         StateChanged="Window_StateChanged"
         Closing="Window_Closing">
 
@@ -16,7 +16,7 @@
         <WindowChrome CaptionHeight="38" CornerRadius="0" GlassFrameThickness="0" ResizeBorderThickness="5" />
     </WindowChrome.WindowChrome>
 
-    <Border x:Name="OuterFrame" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1">
+    <Border x:Name="OuterFrame" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="38" />
@@ -26,7 +26,7 @@
             </Grid.RowDefinitions>
 
             <!-- ==================== CUSTOM THEMED TITLE BAR ==================== -->
-            <Grid Grid.Row="0" Background="{StaticResource BgTopBar}">
+            <Grid Grid.Row="0" Background="{DynamicResource BgTopBar}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -39,7 +39,7 @@
                     <TextBlock Text="SmeshLauncher" FontSize="13.5" FontWeight="Bold"
                                VerticalAlignment="Center" Margin="0,0,16,0" />
 
-                    <ComboBox Width="210" Padding="8,3" FontSize="12"
+                    <ComboBox Width="200" Padding="8,3" FontSize="12"
                               ItemsSource="{Binding Servers}"
                               SelectedItem="{Binding SelectedServer, Mode=TwoWay}"
                               Visibility="{Binding HasSelectedServer, Converter={StaticResource BoolToVis}}"
@@ -57,15 +57,21 @@
 
                     <Button Content="+" ToolTip="Create New Server" Click="NewServer_Click"
                             Padding="9,3" Margin="6,0,0,0" FontSize="13" FontWeight="Bold"
-                            Background="#1E2532" WindowChrome.IsHitTestVisibleInChrome="True" />
+                            Background="{DynamicResource BgCardHover}" WindowChrome.IsHitTestVisibleInChrome="True" />
                     <Button Content="Import" ToolTip="Import Existing JAR" Click="ImportJar_Click"
                             Padding="10,3" Margin="5,0,0,0" FontSize="11.5"
-                            Background="#1E2532" WindowChrome.IsHitTestVisibleInChrome="True" />
+                            Background="{DynamicResource BgCardHover}" WindowChrome.IsHitTestVisibleInChrome="True" />
                 </StackPanel>
 
-                <!-- Window Caption Buttons -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                <!-- Theme Switcher + Window Caption Buttons -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
+                    <ComboBox Width="128" Margin="0,0,8,0" FontSize="11.5" Padding="7,3"
+                              ToolTip="Switch Theme"
+                              ItemsSource="{Binding AvailableThemes}"
+                              SelectedValuePath="Id"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValue="{Binding SelectedThemeId, Mode=TwoWay}" />
                     <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" />
                     <Button x:Name="MaxRestoreBtn" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="MaximizeRestore_Click" />
                     <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Click="Close_Click" />
@@ -73,8 +79,8 @@
             </Grid>
 
             <!-- ==================== TOPBAR NAVIGATION ==================== -->
-            <Border Grid.Row="1" Background="{StaticResource BgTopBar}"
-                    BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,1,0,1"
+            <Border Grid.Row="1" Background="{DynamicResource BgTopBar}"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,1,0,1"
                     Padding="20,0"
                     Visibility="{Binding HasSelectedServer, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
@@ -100,9 +106,9 @@
                         <Ellipse Width="9" Height="9" Margin="0,0,7,0"
                                  Fill="{Binding SelectedServer.State, Converter={StaticResource StateToBrush}}" />
                         <TextBlock Text="{Binding SelectedServer.StateText}" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,14,0" />
+                                   Foreground="{DynamicResource TextSecondary}" Margin="0,0,14,0" />
                         <TextBlock Text="{Binding SelectedServer.VersionBadge}" FontSize="11.5"
-                                   Foreground="{StaticResource TextMuted}" />
+                                   Foreground="{DynamicResource TextMuted}" />
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -110,10 +116,9 @@
             <!-- ==================== EMPTY STATE (NO SERVERS) ==================== -->
             <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding HasSelectedServer, Converter={StaticResource InverseBoolToVis}}">
-                <Image Source="Assets/app.ico" Width="76" Height="76" Margin="0,0,0,16" />
-                <TextBlock Text="Welcome to SmeshLauncher" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" />
+                <Image Source="Assets/logo.png" Width="360" Margin="0,0,0,16" Stretch="Uniform" />
                 <TextBlock Text="Create a new Paper, Vanilla, or Fabric server, or import an existing .jar file."
-                           Foreground="{StaticResource TextSecondary}" Margin="0,8,0,22" HorizontalAlignment="Center" />
+                           Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,22" HorizontalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Content="+ Create New Server" Style="{StaticResource PrimaryButton}"
                             Click="NewServer_Click" Padding="20,10" Margin="0,0,10,0" />
@@ -145,12 +150,12 @@
                                         <Button Content="✎" ToolTip="Rename server"
                                                 Command="{Binding BeginRenameCommand}"
                                                 Padding="8,2" Margin="8,0,0,0" FontSize="13"
-                                                Background="Transparent" BorderBrush="{StaticResource BorderBrushSubtle}"
+                                                Background="Transparent" BorderBrush="{DynamicResource BorderBrushSubtle}"
                                                 VerticalAlignment="Center" />
                                         <Border CornerRadius="10" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center"
                                                 Background="{Binding SelectedServer.State, Converter={StaticResource StateToBrush}}">
                                             <TextBlock Text="{Binding SelectedServer.StateText}" FontSize="11.5"
-                                                       FontWeight="Bold" Foreground="#071B0E" />
+                                                       FontWeight="Bold" Foreground="{DynamicResource AccentFg}" />
                                         </Border>
                                     </StackPanel>
 
@@ -166,15 +171,15 @@
                                                 Margin="6,0,0,0" Padding="12,6" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <Border Background="{StaticResource BgInput}" CornerRadius="6" Padding="10,5"
-                                                BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1">
+                                        <Border Background="{DynamicResource BgInput}" CornerRadius="6" Padding="10,5"
+                                                BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1">
                                             <TextBlock Text="{Binding ServerAddressDisplay}" FontFamily="Cascadia Mono, Consolas"
-                                                       FontSize="12.5" Foreground="{StaticResource TextSecondary}" />
+                                                       FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
                                         </Border>
                                         <Button Content="Copy IP" Style="{StaticResource ChipButton}" Margin="8,0,12,0"
                                                 Command="{Binding CopyAddressCommand}" />
                                         <TextBlock Text="{Binding SelectedServer.Profile.ServerDirectory}"
-                                                   FontSize="11.5" Foreground="{StaticResource TextMuted}"
+                                                   FontSize="11.5" Foreground="{DynamicResource TextMuted}"
                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="360" />
                                     </StackPanel>
                                 </StackPanel>
@@ -217,29 +222,29 @@
                         <UniformGrid Columns="4" Margin="0,0,0,14">
                             <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
                                 <StackPanel>
-                                    <TextBlock Text="UPTIME" FontSize="10.5" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                    <TextBlock Text="UPTIME" FontSize="10.5" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" />
                                     <TextBlock Text="{Binding SelectedServer.UptimeText}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
                                 <StackPanel>
-                                    <TextBlock Text="MEMORY" FontSize="10.5" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                    <TextBlock Text="MEMORY" FontSize="10.5" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" />
                                     <TextBlock Text="{Binding SelectedServer.MemoryText}" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,0" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
                                 <StackPanel>
-                                    <TextBlock Text="CPU USAGE" FontSize="10.5" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                    <TextBlock Text="CPU USAGE" FontSize="10.5" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" />
                                     <TextBlock Text="{Binding SelectedServer.CpuText}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource CardStyle}">
                                 <StackPanel>
-                                    <TextBlock Text="PLAYERS ONLINE" FontSize="10.5" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                    <TextBlock Text="PLAYERS ONLINE" FontSize="10.5" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" />
                                     <TextBlock FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0">
                                         <Run Text="{Binding SelectedServer.OnlinePlayerCount, Mode=OneWay}" />
-                                        <Run Text=" / " Foreground="{StaticResource TextMuted}" FontSize="16" />
-                                        <Run Text="{Binding PropMaxPlayers, Mode=OneWay}" Foreground="{StaticResource TextMuted}" FontSize="16" />
+                                        <Run Text=" / " Foreground="{DynamicResource TextMuted}" FontSize="16" />
+                                        <Run Text="{Binding PropMaxPlayers, Mode=OneWay}" Foreground="{DynamicResource TextMuted}" FontSize="16" />
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -250,16 +255,16 @@
                             <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
                                 <StackPanel>
                                     <TextBlock Text="Software &amp; File" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
-                                    <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4">
-                                        <Run Text="Type: " Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4">
+                                        <Run Text="Type: " Foreground="{DynamicResource TextMuted}" />
                                         <Run Text="{Binding SelectedServer.VersionBadge, Mode=OneWay}" />
                                     </TextBlock>
-                                    <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4">
-                                        <Run Text="JAR: " Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4">
+                                        <Run Text="JAR: " Foreground="{DynamicResource TextMuted}" />
                                         <Run Text="{Binding SelectedServer.Profile.JarFileName, Mode=OneWay}" />
                                     </TextBlock>
-                                    <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondary}">
-                                        <Run Text="Auto-backup on stop: " Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}">
+                                        <Run Text="Auto-backup on stop: " Foreground="{DynamicResource TextMuted}" />
                                         <Run Text="{Binding CfgAutoBackupOnStop, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
@@ -268,7 +273,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Manage Profile" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
                                     <TextBlock Text="Need a fresh server or want to remove this entry from SmeshLauncher?"
-                                               Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap" />
+                                               Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap" />
                                     <StackPanel Orientation="Horizontal">
                                         <Button Content="Remove Profile" Style="{StaticResource DangerButton}"
                                                 Command="{Binding DeleteProfileCommand}" Padding="12,6" Margin="0,0,8,0" />
@@ -288,7 +293,7 @@
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0">
-                        <Border Background="#0A0C10" BorderBrush="{StaticResource BorderBrushSubtle}"
+                        <Border Background="{DynamicResource ConsoleBg}" BorderBrush="{DynamicResource BorderBrushSubtle}"
                                 BorderThickness="1" CornerRadius="9" Padding="10">
                             <ListBox x:Name="ConsoleListBox"
                                      ItemsSource="{Binding SelectedServer.ConsoleLines}"
@@ -348,7 +353,7 @@
 
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Log File:" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="Log File:" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <ComboBox Width="220" ItemsSource="{Binding LogFiles}" SelectedItem="{Binding SelectedLogFile}" Margin="0,0,12,0" />
                             <TextBox Width="220" Text="{Binding LogSearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filter log lines..." />
                         </StackPanel>
@@ -359,7 +364,7 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <Border Grid.Row="1" Background="#0A0C10" BorderBrush="{StaticResource BorderBrushSubtle}"
+                    <Border Grid.Row="1" Background="{DynamicResource ConsoleBg}" BorderBrush="{DynamicResource BorderBrushSubtle}"
                             BorderThickness="1" CornerRadius="9" Padding="10">
                         <ListBox ItemsSource="{Binding LogLines}" Background="Transparent" BorderThickness="0"
                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard">
@@ -405,12 +410,42 @@
                     <Grid Grid.Row="0" Margin="0,0,0,12">
                         <TextBlock Text="server.properties" FontSize="18" FontWeight="Bold"
                                    HorizontalAlignment="Left" VerticalAlignment="Center" />
-                        <CheckBox Content="Raw text editor" IsChecked="{Binding ShowRawProperties}"
-                                  HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Content="Apply Low-Lag Defaults" Style="{StaticResource ChipButton}"
+                                    Command="{Binding ApplyLowLagDefaultsCommand}" Margin="0,0,12,0" />
+                            <CheckBox Content="Raw text editor" IsChecked="{Binding ShowRawProperties}" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Grid>
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
+                            <!-- Server Icon Card -->
+                            <Border Style="{StaticResource OptionTileStyle}" Margin="0,0,10,12"
+                                    Visibility="{Binding ShowRawProperties, Converter={StaticResource InverseBoolToVis}}">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="48" Height="48" CornerRadius="6" Background="{DynamicResource BgInput}"
+                                                BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1"
+                                                Margin="0,0,14,0" ClipToBounds="True">
+                                            <Grid>
+                                                <TextBlock Text="64×64" FontSize="10" Foreground="{DynamicResource TextMuted}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Image Source="{Binding ServerIconPreview}" Stretch="UniformToFill" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Server Icon" FontWeight="SemiBold" FontSize="14" />
+                                            <TextBlock Text="server-icon.png (any image auto-resized to 64×64 PNG)"
+                                                       FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Content="Choose Image..." Style="{StaticResource BlueButton}"
+                                                Command="{Binding PickServerIconCommand}" Margin="0,0,6,0" Padding="12,6" />
+                                        <Button Content="Remove" Command="{Binding RemoveServerIconCommand}" Padding="10,6" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                             <StackPanel Visibility="{Binding ShowRawProperties, Converter={StaticResource InverseBoolToVis}}">
                                 <!-- MOTD & Port & World -->
                                 <UniformGrid Columns="2">
@@ -418,7 +453,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Server MOTD" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="motd" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="motd" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <TextBox Width="260" HorizontalAlignment="Right" Text="{Binding PropMotd, UpdateSourceTrigger=PropertyChanged}" />
                                         </Grid>
@@ -427,7 +462,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Server Port" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="server-port" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="server-port" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <TextBox Width="120" HorizontalAlignment="Right" Text="{Binding PropPort, UpdateSourceTrigger=PropertyChanged}" />
                                         </Grid>
@@ -438,7 +473,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Slots" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropMaxPlayersKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropMaxPlayersKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                 <TextBox Width="74" Text="{Binding PropMaxPlayers, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" />
@@ -455,7 +490,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Gamemode" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropGamemodeKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropGamemodeKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <ComboBox Width="160" HorizontalAlignment="Right"
                                                       ItemsSource="{Binding GamemodeOptions}" SelectedItem="{Binding PropGamemode}" />
@@ -467,7 +502,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Difficulty" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropDifficultyKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropDifficultyKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <ComboBox Width="160" HorizontalAlignment="Right"
                                                       ItemsSource="{Binding DifficultyOptions}" SelectedItem="{Binding PropDifficulty}" />
@@ -479,7 +514,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Whitelist" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropWhitelistKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropWhitelistKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropWhitelist}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -490,7 +525,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Cracked" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropCrackedKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropCrackedKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropCracked}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -501,7 +536,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Fly" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropAllowFlightKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropAllowFlightKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropAllowFlight}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -512,7 +547,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Force Gamemode" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropForceGamemodeKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropForceGamemodeKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropForceGamemode}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -523,7 +558,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Spawn Protection" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropSpawnProtectionKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropSpawnProtectionKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                 <TextBox Width="74" Text="{Binding PropSpawnProtection, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" />
@@ -540,7 +575,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="View Distance" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropViewDistanceKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropViewDistanceKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                 <TextBox Width="74" Text="{Binding PropViewDistance, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" />
@@ -557,7 +592,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Simulation Distance" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropSimDistanceKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropSimDistanceKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                 <TextBox Width="74" Text="{Binding PropSimDistance, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" />
@@ -574,7 +609,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="PvP" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropPvpKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropPvpKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropPvp}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -585,7 +620,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Command Blocks" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropCommandBlocksKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropCommandBlocksKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropCommandBlocks}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -596,7 +631,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="Hardcore" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="{Binding PropHardcoreKey}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="{Binding PropHardcoreKey}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PropHardcore}" HorizontalAlignment="Right" />
                                         </Grid>
@@ -607,7 +642,7 @@
                                         <Grid>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="World Name" FontWeight="SemiBold" FontSize="14" />
-                                                <TextBlock Text="level-name" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Text="level-name" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                             </StackPanel>
                                             <TextBox Width="180" HorizontalAlignment="Right" Text="{Binding PropLevelName, UpdateSourceTrigger=PropertyChanged}" />
                                         </Grid>
@@ -638,7 +673,7 @@
                         <UniformGrid Columns="5" Margin="0,0,0,14">
                             <Button Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Padding="12,14"
                                     Command="{Binding SetPlayerViewCommand}" CommandParameter="All">
-                                <TextBlock FontSize="13.5" FontWeight="Bold" Foreground="#062110">
+                                <TextBlock FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource AccentFg}">
                                     <Run Text="Players (" />
                                     <Run Text="{Binding TotalJoinedPlayersCount, Mode=OneWay}" />
                                     <Run Text=")" />
@@ -704,30 +739,30 @@
                             <UniformGrid Columns="3" Margin="0,0,0,14">
                                 <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
                                     <StackPanel>
-                                        <TextBlock Text="TOTAL PLAYERS JOINED" FontSize="10" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                        <TextBlock Text="TOTAL PLAYERS JOINED" FontSize="10" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" />
                                         <TextBlock Text="{Binding TotalJoinedPlayersCount}" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
                                     <StackPanel>
-                                        <TextBlock Text="ONLINE NOW" FontSize="10" Foreground="{StaticResource AccentGreen}" FontWeight="Bold" />
-                                        <TextBlock Text="{Binding OnlinePlayersTotal}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,2,0,0" />
+                                        <TextBlock Text="ONLINE NOW" FontSize="10" Foreground="{DynamicResource AccentGreen}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding OnlinePlayersTotal}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource CardStyle}" Padding="14,10">
                                     <StackPanel>
-                                        <TextBlock Text="OFFLINE PLAYERS" FontSize="10" Foreground="{StaticResource TextMuted}" FontWeight="Bold" />
+                                        <TextBlock Text="OFFLINE PLAYERS" FontSize="10" Foreground="{DynamicResource TextMuted}" FontWeight="Bold" />
                                         <TextBlock Text="{Binding OfflinePlayersTotal}" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
 
-                            <TextBlock FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentGreen}" Margin="0,0,0,8">
+                            <TextBlock FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}" Margin="0,0,0,8">
                                 <Run Text="Online Players (" />
                                 <Run Text="{Binding OnlinePlayersTotal, Mode=OneWay}" />
                                 <Run Text=")" />
                             </TextBlock>
-                            <TextBlock Text="No players currently online." Foreground="{StaticResource TextMuted}" Margin="0,0,0,14"
+                            <TextBlock Text="No players currently online." Foreground="{DynamicResource TextMuted}" Margin="0,0,0,14"
                                        Visibility="{Binding HasOnlinePlayers, Converter={StaticResource InverseBoolToVis}}" />
                             <ItemsControl ItemsSource="{Binding OnlinePlayerCards}" Margin="0,0,0,14">
                                 <ItemsControl.ItemsPanel>
@@ -753,8 +788,8 @@
                                                         <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
                                                         <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
                                                     </StackPanel>
-                                                    <TextBlock Text="{Binding DetailsText}" FontSize="11" Foreground="{StaticResource AccentGreen}" Margin="0,2,0,0" />
-                                                    <TextBlock Text="{Binding BadgeText}" FontSize="10.5" Foreground="{StaticResource AccentBlue}" />
+                                                    <TextBlock Text="{Binding DetailsText}" FontSize="11" Foreground="{DynamicResource AccentGreen}" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding BadgeText}" FontSize="10.5" Foreground="{DynamicResource AccentBlue}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Content="Op" Style="{StaticResource ChipButton}" Margin="0,0,4,0"
@@ -773,13 +808,13 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBlue}" Margin="0,4,0,8">
+                            <TextBlock FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}" Margin="0,4,0,8">
                                 <Run Text="Offline / History (" />
                                 <Run Text="{Binding OfflinePlayersTotal, Mode=OneWay}" />
                                 <Run Text=")" />
                             </TextBlock>
                             <TextBlock Text="No known players yet (players appear automatically from usercache.json once someone joins)."
-                                       Foreground="{StaticResource TextMuted}"
+                                       Foreground="{DynamicResource TextMuted}"
                                        Visibility="{Binding HasOfflinePlayers, Converter={StaticResource InverseBoolToVis}}" />
                             <ItemsControl ItemsSource="{Binding OfflinePlayerCards}">
                                 <ItemsControl.ItemsPanel>
@@ -805,8 +840,8 @@
                                                         <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
                                                         <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
                                                     </StackPanel>
-                                                    <TextBlock Text="{Binding DetailsText}" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0" />
-                                                    <TextBlock Text="{Binding BadgeText}" FontSize="10.5" Foreground="{StaticResource AccentBlue}" />
+                                                    <TextBlock Text="{Binding DetailsText}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding BadgeText}" FontSize="10.5" Foreground="{DynamicResource AccentBlue}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Content="Op" Style="{StaticResource ChipButton}" Margin="0,0,4,0"
@@ -877,7 +912,7 @@
                                                         CommandParameter="{Binding}" />
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                    <TextBlock Text="{Binding Reason}" FontSize="11.5" Foreground="{StaticResource TextMuted}" />
+                                                    <TextBlock Text="{Binding Reason}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
                                                 </StackPanel>
                                             </DockPanel>
                                         </DataTemplate>
@@ -908,7 +943,7 @@
                                                         CommandParameter="{Binding}" />
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Ip}" FontWeight="SemiBold" />
-                                                    <TextBlock Text="{Binding Reason}" FontSize="11.5" Foreground="{StaticResource TextMuted}" />
+                                                    <TextBlock Text="{Binding Reason}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
                                                 </StackPanel>
                                             </DockPanel>
                                         </DataTemplate>
@@ -949,7 +984,7 @@
                                         <Button Grid.Column="4" Content="Open Folder" Command="{Binding OpenBackupsFolderCommand}" />
                                     </Grid>
                                     <TextBlock Text="{Binding BackupStatusText}" FontSize="11.5"
-                                               Foreground="{StaticResource TextSecondary}" Margin="0,8,0,0" />
+                                               Foreground="{DynamicResource TextSecondary}" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -961,15 +996,15 @@
                                         <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CfgAutoBackupOnStop}" />
                                     </DockPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="Backup on stop if older than" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Backup on stop if older than" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                         <TextBox Width="46" Margin="6,0" Text="{Binding CfgAutoBackupMinAgeHours}" TextAlignment="Center" Padding="4,3" />
-                                        <TextBlock Text="hours" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                        <TextBlock Text="hours" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <DockPanel>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="Keep last" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                            <TextBlock Text="Keep last" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                             <TextBox Width="46" Margin="6,0" Text="{Binding CfgMaxBackupsToKeep}" TextAlignment="Center" Padding="4,3" />
-                                            <TextBlock Text="auto backups" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                            <TextBlock Text="auto backups" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                         </StackPanel>
                                         <Button DockPanel.Dock="Right" Content="Save" Style="{StaticResource BlueButton}"
                                                 Command="{Binding SaveConfigCommand}" Padding="14,5" />
@@ -996,12 +1031,12 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" FontSize="14" />
                                                     <TextBlock Text="{Binding CreatedAt, StringFormat='  •  yyyy-MM-dd hh:mm tt'}"
-                                                               FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                                               FontSize="12" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding ServerLabel}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding ServerLabel}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{Binding SizeFormatted}" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,16,0" />
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Button Content="Restore" Style="{StaticResource AmberButton}" Padding="12,6" Margin="0,0,6,0"
                                                         Command="{Binding DataContext.RestoreBackupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -1024,7 +1059,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel Margin="0,3">
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeFormatted}" Foreground="{StaticResource TextSecondary}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeFormatted}" Foreground="{DynamicResource TextSecondary}" />
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                             </DockPanel>
                                         </DataTemplate>
@@ -1043,7 +1078,7 @@
                             <StackPanel>
                                 <TextBlock Text="Servers Workspace Folder" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" />
                                 <TextBlock Text="New servers are created as unique subfolders inside this folder."
-                                           FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8" />
+                                           FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,8" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -1057,12 +1092,51 @@
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Auto-whitelist everyone who joins" FontWeight="SemiBold" FontSize="13.5" />
                                         <TextBlock Text="Automatically adds joined players (non-banned) to whitelist.json by default."
-                                                   FontSize="11.5" Foreground="{StaticResource TextMuted}" />
+                                                   FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
                                     </StackPanel>
                                     <CheckBox Style="{StaticResource ToggleSwitch}"
                                               IsChecked="{Binding AutoWhitelistJoinedPlayers}"
                                               HorizontalAlignment="Right" />
                                 </Grid>
+                                <Grid Margin="0,12,0,0">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Minimize to system tray when running" FontWeight="SemiBold" FontSize="13.5" />
+                                        <TextBlock Text="Closing the window hides SmeshLauncher to the tray while your server keeps running."
+                                                   FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+                                    </StackPanel>
+                                    <CheckBox Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding MinimizeToTrayWhenRunning}"
+                                              HorizontalAlignment="Right" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Update / Upgrade Server JAR Card -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Update / Upgrade Server Software" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" />
+                                <TextBlock Text="Upgrade Paper, Vanilla, or Fabric to a newer version without touching your worlds or configs."
+                                           FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,10" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="220" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="Check Versions" Command="{Binding LoadUpdateVersionsCommand}" />
+                                    <ComboBox Grid.Column="2" ItemsSource="{Binding AvailableUpdateVersions}"
+                                              SelectedItem="{Binding SelectedUpdateVersion, Mode=TwoWay}" />
+                                    <Button Grid.Column="4" Content="Update Server JAR" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding UpdateServerJarCommand}" />
+                                    <TextBlock Grid.Column="5" Text="{Binding UpdateJarStatus}" Margin="12,0,0,0"
+                                               VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                                </Grid>
+                                <ProgressBar Value="{Binding UpdateJarProgress}" Height="6" Minimum="0" Maximum="100" Margin="0,10,0,0"
+                                             Visibility="{Binding IsUpdatingJar, Converter={StaticResource BoolToVis}}"
+                                             Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentGreen}" BorderThickness="0" />
                             </StackPanel>
                         </Border>
 
@@ -1076,11 +1150,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Profile Name" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                        <TextBlock Text="Profile Name" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding CfgName, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Server JAR" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                        <TextBlock Text="Server JAR" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1093,7 +1167,7 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <TextBlock Text="Java Runtime" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Java Runtime" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -1115,8 +1189,8 @@
 
                                 <StackPanel Visibility="{Binding IsInstallingJava, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                                     <ProgressBar Value="{Binding JavaInstallProgress}" Height="7" Minimum="0" Maximum="100"
-                                                 Background="{StaticResource BgInput}" Foreground="{StaticResource AccentGreen}" BorderThickness="0" />
-                                    <TextBlock Text="{Binding JavaInstallStatus}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0" />
+                                                 Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentGreen}" BorderThickness="0" />
+                                    <TextBlock Text="{Binding JavaInstallStatus}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0" />
                                 </StackPanel>
 
                                 <Grid Margin="0,4,0,10">
@@ -1128,11 +1202,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Min RAM (MB)" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                        <TextBlock Text="Min RAM (MB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding CfgMinMemoryMb, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Max RAM (MB)" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                        <TextBlock Text="Max RAM (MB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding CfgMaxMemoryMb, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="4" VerticalAlignment="Bottom">
@@ -1146,18 +1220,28 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <WrapPanel Margin="0,4,0,10">
-                                    <CheckBox Content="Aikar's GC Flags" IsChecked="{Binding CfgUseAikarFlags}" Margin="0,0,18,6" />
-                                    <CheckBox Content="Headless (nogui)" IsChecked="{Binding CfgNoGui}" Margin="0,0,18,6" />
-                                    <CheckBox Content="Auto-restart on crash" IsChecked="{Binding CfgAutoRestart}" Margin="0,0,0,6" />
-                                </WrapPanel>
+                                <Grid Margin="0,4,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="GC Preset" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding GcPresetOptions}" SelectedItem="{Binding CfgGcPreset, Mode=TwoWay}" />
+                                    </StackPanel>
+                                    <WrapPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                        <CheckBox Content="Headless (nogui)" IsChecked="{Binding CfgNoGui}" Margin="0,0,18,0" />
+                                        <CheckBox Content="Auto-restart on crash" IsChecked="{Binding CfgAutoRestart}" />
+                                    </WrapPanel>
+                                </Grid>
 
-                                <TextBlock Text="Extra JVM Args" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                                <TextBlock Text="Extra JVM Args" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
                                 <TextBox Text="{Binding CfgExtraJvmArgs, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
 
-                                <Border Background="#0A0C10" CornerRadius="6" Padding="10,7" BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="1" Margin="0,0,0,12">
+                                <Border Background="{DynamicResource ConsoleBg}" CornerRadius="6" Padding="10,7" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1" Margin="0,0,0,12">
                                     <TextBlock Text="{Binding LaunchCommandPreview}" FontFamily="Cascadia Mono, Consolas"
-                                               FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                               FontSize="11" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
                                 </Border>
 
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -1171,13 +1255,13 @@
             </Grid>
 
             <!-- ==================== STATUS BAR ==================== -->
-            <Border Grid.Row="3" Background="{StaticResource BgTopBar}"
-                    BorderBrush="{StaticResource BorderBrushSubtle}" BorderThickness="0,1,0,0"
+            <Border Grid.Row="3" Background="{DynamicResource BgTopBar}"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,1,0,0"
                     Padding="18,6">
                 <DockPanel>
-                    <TextBlock Text="{Binding StatusMessage}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" />
-                    <TextBlock DockPanel.Dock="Right" Text="SmeshLauncher v1.2  •  Plugins coming next"
-                               FontSize="11" Foreground="{StaticResource TextMuted}" />
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock DockPanel.Dock="Right" Text="SmeshLauncher v1.3  •  Plugins coming next"
+                               FontSize="11" Foreground="{DynamicResource TextMuted}" />
                 </DockPanel>
             </Border>
         </Grid>

@@ -99,10 +99,18 @@ public class PlayerCardItem : ViewModels.ObservableObject
 
     public ImageSource? Avatar { get => _avatar; set => SetProperty(ref _avatar, value); }
 
+    private static readonly SolidColorBrush OnlineBrush = CreateFrozen(34, 197, 94);
+    private static readonly SolidColorBrush OfflineBrush = CreateFrozen(100, 116, 139);
+
+    private static SolidColorBrush CreateFrozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     public string StatusLabel => IsOnline ? "Online" : "Offline";
-    public Brush StatusBrush => IsOnline
-        ? new SolidColorBrush(Color.FromRgb(34, 197, 94))
-        : new SolidColorBrush(Color.FromRgb(100, 116, 139));
+    public Brush StatusBrush => IsOnline ? OnlineBrush : OfflineBrush;
 
     public string DetailsText
     {

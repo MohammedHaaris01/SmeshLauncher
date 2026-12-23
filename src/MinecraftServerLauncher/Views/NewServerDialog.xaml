@@ -5,7 +5,7 @@
         Width="540" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="{StaticResource BgBase}">
+        Background="{DynamicResource BgBase}">
     <Grid Margin="22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -22,12 +22,12 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock Text="Create New Server" FontSize="20" FontWeight="Bold" />
             <TextBlock Text="Automatically download an official server jar and set up a new profile."
-                       Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0" />
+                       Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0" />
         </StackPanel>
 
         <!-- Server Name -->
         <StackPanel Grid.Row="1" Margin="0,0,0,12">
-            <TextBlock Text="Server Name" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
+            <TextBlock Text="Server Name" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
             <TextBox x:Name="NameBox" Text="Survival Server" />
         </StackPanel>
 
@@ -40,7 +40,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Server Software" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
+                <TextBlock Text="Server Software" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
                 <ComboBox x:Name="SoftwareBox" SelectionChanged="SoftwareBox_SelectionChanged">
                     <ComboBoxItem Content="Paper (Recommended)" Tag="Paper" IsSelected="True" />
                     <ComboBoxItem Content="Vanilla (Official)" Tag="Vanilla" />
@@ -49,14 +49,14 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Minecraft Version" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
+                <TextBlock Text="Minecraft Version" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
                 <ComboBox x:Name="VersionBox" />
             </StackPanel>
         </Grid>
 
         <!-- Folder -->
         <StackPanel Grid.Row="3" Margin="0,0,0,12">
-            <TextBlock Text="Server Folder" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
+            <TextBlock Text="Server Folder" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -76,11 +76,11 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Min RAM (MB)" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
+                <TextBlock Text="Min RAM (MB)" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
                 <TextBox x:Name="MinRamBox" Text="2048" />
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Max RAM (MB)" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
+                <TextBlock Text="Max RAM (MB)" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,5" />
                 <TextBox x:Name="MaxRamBox" Text="4096" />
             </StackPanel>
         </Grid>
@@ -94,9 +94,9 @@
         <!-- Progress -->
         <StackPanel Grid.Row="6" x:Name="ProgressPanel" Visibility="Collapsed" Margin="0,0,0,14">
             <ProgressBar x:Name="DownloadBar" Height="8" Minimum="0" Maximum="100"
-                         Background="{StaticResource BgInput}" Foreground="{StaticResource AccentGreen}"
+                         Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentGreen}"
                          BorderThickness="0" />
-            <TextBlock x:Name="StatusText" Text="Preparing..." Foreground="{StaticResource TextSecondary}"
+            <TextBlock x:Name="StatusText" Text="Preparing..." Foreground="{DynamicResource TextSecondary}"
                        FontSize="12" Margin="0,6,0,0" />
         </StackPanel>
 

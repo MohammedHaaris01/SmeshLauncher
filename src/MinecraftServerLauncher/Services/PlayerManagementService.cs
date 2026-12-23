@@ -48,6 +48,10 @@ public class PlayerManagementService
     public static List<UserCacheEntry> LoadUserCache(string serverDir) =>
         LoadList<UserCacheEntry>(Path.Combine(serverDir, "usercache.json"));
 
+    private static readonly string AvatarCacheDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "SmeshLauncher", "avatars");
+
     public static async Task<ImageSource?> GetPlayerAvatarAsync(string username)
     {
         if (string.IsNullOrWhiteSpace(username)) return null;
@@ -55,10 +59,27 @@ public class PlayerManagementService
         if (AvatarCache.TryGetValue(key, out var cached))
             return cached;
 
+        var diskPath = Path.Combine(AvatarCacheDir, $"{key.ToLowerInvariant()}.png");
+
         try
         {
-            var url = $"https://mc-heads.net/avatar/{Uri.EscapeDataString(key)}/40";
-            var bytes = await Http.GetByteArrayAsync(url);
+            byte[] bytes;
+            if (File.Exists(diskPath) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(diskPath)).TotalDays < 7)
+            {
+                bytes = await File.ReadAllBytesAsync(diskPath);
+            }
+            else
+            {
+                var url = $"https://mc-heads.net/avatar/{Uri.EscapeDataString(key)}/40";
+                bytes = await Http.GetByteArrayAsync(url);
+                try
+                {
+                    Directory.CreateDirectory(AvatarCacheDir);
+                    await File.WriteAllBytesAsync(diskPath, bytes);
+                }
+                catch { }
+            }
+
             using var ms = new MemoryStream(bytes);
             var bmp = new BitmapImage();
             bmp.BeginInit();

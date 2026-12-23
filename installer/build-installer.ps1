@@ -1,4 +1,4 @@
-# Publishes Minecraft Server Launcher and builds the Windows Setup.exe installer via Inno Setup
+# Publishes SmeshLauncher and builds the Windows Setup.exe installer via Inno Setup
 param(
     [switch]$SelfContained
 )
@@ -9,24 +9,20 @@ $ProjPath = Join-Path $RepoRoot "src\MinecraftServerLauncher\MinecraftServerLaun
 $PublishDir = Join-Path $RepoRoot "publish\win-x64"
 $IssPath = Join-Path $PSScriptRoot "MinecraftServerLauncher.iss"
 
-# 1. Generate icon if missing
-$IconPath = Join-Path $RepoRoot "src\MinecraftServerLauncher\Assets\app.ico"
-if (!(Test-Path $IconPath)) {
-    & (Join-Path $RepoRoot "tools\generate-icon.ps1") -OutputPath $IconPath
-}
-
-# 2. Clean previous publish
+# 1. Clean previous publish
 if (Test-Path $PublishDir) {
     Remove-Item $PublishDir -Recurse -Force
 }
 
-# 3. Publish .NET 10 WPF app
+# 2. Publish .NET 10 WPF app (ReadyToRun for faster cold startup)
 $scFlag = if ($SelfContained) { "true" } else { "false" }
-Write-Host "Publishing WPF app (self-contained=$scFlag)..." -ForegroundColor Cyan
+$r2rFlag = if ($SelfContained) { "true" } else { "false" }
+Write-Host "Publishing SmeshLauncher (self-contained=$scFlag, ReadyToRun=$r2rFlag)..." -ForegroundColor Cyan
 dotnet publish $ProjPath `
     -c Release `
     -r win-x64 `
     --self-contained $scFlag `
+    -p:PublishReadyToRun=$r2rFlag `
     -p:PublishSingleFile=false `
     -o $PublishDir
 
@@ -34,7 +30,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }
 
-# 4. Locate Inno Setup Compiler (ISCC.exe)
+# 3. Locate Inno Setup Compiler (ISCC.exe)
 $isccCandidates = @(
     "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
     "C:\Program Files\Inno Setup 6\ISCC.exe",
@@ -49,7 +45,7 @@ if (-not $iscc) {
     throw "Inno Setup (ISCC.exe) not found. Install via: winget install JRSoftware.InnoSetup"
 }
 
-# 5. Compile Setup.exe
+# 4. Compile Setup.exe
 Write-Host "Building installer with $iscc..." -ForegroundColor Cyan
 & $iscc $IssPath
 if ($LASTEXITCODE -ne 0) {

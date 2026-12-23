@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using MinecraftServerLauncher.Services;
 
 namespace MinecraftServerLauncher;
 
@@ -10,6 +11,13 @@ public partial class App : Application
     {
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var settings = new ProfileStore().LoadSettings();
+        ThemeService.ApplyTheme(settings.SelectedTheme);
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -40,9 +48,6 @@ public partial class App : Application
             var path = Path.Combine(dir, "crash.log");
             File.AppendAllText(path, $"\n[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]\n{ex}\n");
         }
-        catch
-        {
-            // ignore logging failures
-        }
+        catch { }
     }
 }
